@@ -164,18 +164,12 @@
     height: 27px;
 }
 
-/* ---- phones: the cat is the "Ask AI" tab icon inside the bottom nav ---- */
-.bottom-nav-item.has-chat-cat .bottom-nav-icon > svg:not(.chat-cat) {
-    display: none;
-}
-
+/* ---- phones: the cat is the "Ask AI" tab icon inside the bottom nav ----
+   BottomNav renders it through its iconNode prop, inside the tab button, so
+   taps reach the button normally. */
 .bottom-nav-icon .chat-cat-tab {
     width: 27px;
     height: 27px;
-    /* The cat is rendered through a React portal, so React would route its
-       clicks to the chat widget instead of the tab button. Let taps fall
-       through to the button underneath. */
-    pointer-events: none;
 }
 
 .chat-cat-hint-mobile-wrap {
@@ -204,5 +198,7 @@
     }
 }
 
-/* While the install popup is up, the cat's hello bubble would sit on top of it. */
-body:has(.install-prompt) .chat-cat-hint-mobile-wrap { display: none; }
+/* While the install popup is up, the cat's hello bubble would sit on top of it.
+   InstallPrompt sets this class on <body> while it is visible (no :has(), so
+   older Android Chrome versions behave the same). */
+body.install-prompt-open .chat-cat-hint-mobile-wrap { display: none; }

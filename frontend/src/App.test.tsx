@@ -1,8 +1,9 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
-import { vi } from 'vitest';
+import { vi, afterEach } from 'vitest';
 import App from './App';
+import { INSTALL_VISIT_DELAY_MS, __resetInstallPromptForTests } from './components/InstallPrompt';
 import type { Teacher } from './types';
 
 vi.mock('./services/api', async () => {
@@ -46,9 +47,9 @@ const LocationSpy: React.FC = () => {
     return <div data-testid="location">{location.pathname}{location.search}</div>;
 };
 
-function renderApp() {
+function renderApp(path = '/') {
     return render(
-        <MemoryRouter initialEntries={['/']}>
+        <MemoryRouter initialEntries={[path]}>
             <Routes>
                 <Route path="*" element={<><LocationSpy /><App /></>} />
             </Routes>
@@ -137,8 +138,16 @@ describe('App — search (regression)', () => {
         fireEvent.focus(input);
         fireEvent.change(input, { target: { value: 'Ali' } });
         await waitFor(() => expect(document.querySelector('.teacher-card h3[title="Ali Harris"]')).not.toBeNull(), { timeout: 5000 });
-        await new Promise((r) => setTimeout(r, 900));
+        // Wait for the search box's own suggestion lookup (limit 8) to answer,
+        // then let React apply it: a dropdown would render at that point.
+        await waitFor(() => expect(vi.mocked(searchAllTeachers).mock.calls.some((c) => c[0] === 'Ali' && c[1] === 8)).toBe(true), { timeout: 5000 });
+        const idx = vi.mocked(searchAllTeachers).mock.calls.findIndex((c) => c[0] === 'Ali' && c[1] === 8);
+        await act(async () => {
+            await vi.mocked(searchAllTeachers).mock.results[idx].value;
+            await new Promise((r) => setTimeout(r, 0)); // drain the wrapper's microtasks
+        });
         expect(screen.queryByRole('option', { name: /Ali Harris/ })).toBeNull();
+        expect(screen.queryByRole('listbox')).toBeNull();
     });
 
     it('clicking a matching teacher navigates immediately, before the detail API answers', async () => {
@@ -187,6 +196,38 @@ describe('App — search (regression)', () => {
         // so match against the rendered text as a whole.
         await waitFor(() => expect(document.body.textContent).toContain('Bht achy teacher h'), { timeout: 5000 });
     }, 15000);
+
+    describe('phone install popup', () => {
+        const ORIGINAL_UA = navigator.userAgent;
+        const ANDROID = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36';
+        const offerInstall = () => {
+            const ev = new Event('beforeinstallprompt', { cancelable: true }) as Event & { prompt?: unknown; userChoice?: unknown };
+            ev.prompt = vi.fn().mockResolvedValue(undefined);
+            ev.userChoice = Promise.resolve({ outcome: 'dismissed' });
+            window.dispatchEvent(ev);
+        };
+        beforeEach(() => {
+            Object.defineProperty(navigator, 'userAgent', { value: ANDROID, configurable: true });
+            __resetInstallPromptForTests();
+            offerInstall();
+        });
+        afterEach(() => {
+            Object.defineProperty(navigator, 'userAgent', { value: ORIGINAL_UA, configurable: true });
+            __resetInstallPromptForTests();
+        });
+
+        it('shows on the home page', async () => {
+            renderApp('/');
+            expect(await screen.findByRole('region', { name: /install/i }, { timeout: INSTALL_VISIT_DELAY_MS + 3000 })).toBeInTheDocument();
+        });
+
+        it('does not cover a teacher page opened from a shared link', async () => {
+            renderApp('/teacher/53');
+            await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/teacher/53'));
+            await act(async () => { await new Promise((r) => setTimeout(r, INSTALL_VISIT_DELAY_MS + 300)); });
+            expect(screen.queryByRole('region', { name: /install/i })).toBeNull();
+        });
+    });
 
     it('restores a saved compare list after a reload', async () => {
         vi.mocked(getTeacherDetail).mockResolvedValue({

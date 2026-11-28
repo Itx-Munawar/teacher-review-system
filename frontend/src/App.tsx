@@ -22,6 +22,7 @@ import { useAdmin, hasAdminHint } from './hooks/useAdmin';
 import InstallPrompt from './components/InstallPrompt';
 import PullToRefresh from './components/PullToRefresh';
 import BottomNav from './components/BottomNav';
+import ChatTabCat from './components/ChatTabCat';
 import TeacherDetailView from './components/TeacherDetailView';
 import ErrorBoundary from './components/ErrorBoundary';
 import ChunkFallback from './components/ChunkFallback';
@@ -967,7 +968,8 @@ const App: React.FC = () => {
         <div className="app">
             <ToastHost toasts={toasts} onDismiss={dismissToast} />
             {reviewSuccess && compareList.length === 0 && !isComparing && !showQnA && <InstallPrompt />}
-            {!reviewSuccess && compareList.length === 0 && !isComparing && !showAdminPanel && !location.pathname.startsWith('/admin') && <InstallPrompt trigger="visit" />}
+            {/* Phones, home page only: never on top of a teacher page someone opened from a shared link. */}
+            {!reviewSuccess && compareList.length === 0 && !isComparing && !showAdminPanel && location.pathname === '/' && <InstallPrompt trigger="visit" />}
             <PullToRefresh onRefresh={handlePullRefresh}>
                 <AppHeader
                     showMobileMenu={showMobileMenu}
@@ -1130,7 +1132,7 @@ const App: React.FC = () => {
                 items={[
                     { key: 'home', label: 'Home', icon: 'home', active: !isComparing && !showQnA && !selectedTeacher, onClick: handleTabHome },
                     { key: 'qna', label: 'Q&A', icon: 'message-square', active: showQnA, onClick: handleOpenQnA },
-                    ...(chatEnabled ? [{ key: 'ai', label: 'Ask AI', icon: 'message-circle' as const, onClick: openChat }] : []),
+                    ...(chatEnabled ? [{ key: 'ai', label: 'Ask AI', icon: 'message-circle' as const, iconNode: <ChatTabCat />, onClick: openChat }] : []),
                     { key: 'compare', label: 'Compare', icon: 'compare', active: isComparing, onClick: handleTabCompare },
                 ]}
             />

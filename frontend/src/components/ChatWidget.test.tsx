@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import ChatWidget from './ChatWidget';
+import BottomNav from './BottomNav';
+import ChatTabCat from './ChatTabCat';
+import { openChat } from '../utils/chatEvents';
 import { sendChatMessage, sendChatFeedback } from '../services/api';
 
 vi.mock('../services/api', () => ({
@@ -147,23 +150,34 @@ describe('ChatWidget', () => {
         expect(screen.queryByRole('button', { name: 'Helpful answer' })).toBeNull();
     });
 
-    it('puts the cat inside the mobile "Ask AI" tab instead of floating over the page', async () => {
-        const nav = document.createElement('nav');
-        nav.className = 'bottom-nav';
-        nav.innerHTML = '<button class="bottom-nav-item" data-key="ai"><span class="bottom-nav-icon"><svg class="line-icon"></svg></span>Ask AI</button>';
-        document.body.appendChild(nav);
-        try {
-            const { container, unmount } = render(<ChatWidget pageTeacher={null} onOpenTeacher={() => {}} />);
-            const tab = nav.querySelector('.bottom-nav-item') as HTMLElement;
-            await waitFor(() => expect(tab.querySelector('.bottom-nav-icon .chat-cat')).not.toBeNull());
-            expect(tab.className).toContain('has-chat-cat');
-            // Nothing cat-shaped floats over the page content any more.
-            expect(container.querySelector('.chat-cat-mobile')).toBeNull();
-            unmount();
-            expect(tab.querySelector('.chat-cat')).toBeNull();
-            expect(tab.className).not.toContain('has-chat-cat');
-        } finally {
-            nav.remove();
-        }
+    it('puts the cat inside the mobile "Ask AI" tab, and tapping the cat opens the chat', async () => {
+        const onTab = vi.fn(openChat);
+        const { container } = render(
+            <>
+                <ChatWidget pageTeacher={null} onOpenTeacher={() => {}} />
+                <BottomNav items={[{ key: 'ai', label: 'Ask AI', icon: 'message-circle', iconNode: <ChatTabCat />, onClick: onTab }]} />
+            </>,
+        );
+        const tab = container.querySelector('.bottom-nav-item[data-key="ai"]') as HTMLElement;
+        const cat = tab.querySelector('.bottom-nav-icon .chat-cat') as SVGElement;
+        expect(cat).not.toBeNull();
+        // The cat replaces the line icon; nothing cat-shaped floats over the page.
+        expect(tab.querySelectorAll('.bottom-nav-icon svg')).toHaveLength(1);
+        expect(container.querySelector('.chat-cat-mobile')).toBeNull();
+        // A tap on the cat itself reaches the tab button (the old portal swallowed it).
+        fireEvent.click(cat);
+        expect(onTab).toHaveBeenCalledTimes(1);
+        await screen.findByRole('dialog', { name: 'Review assistant' });
+    });
+
+    it('the tab cat mirrors the chat mood while an answer is on its way', async () => {
+        let finish!: () => void;
+        mockedSend.mockReturnValue(new Promise((resolve) => { finish = () => resolve({ data: { reply: 'Done.', teachers: [] } } as never); }) as never);
+        render(<ChatWidget pageTeacher={null} onOpenTeacher={() => {}} />);
+        const tabCat = render(<ChatTabCat />).container;
+        openAndAsk('hello');
+        await waitFor(() => expect(tabCat.querySelector('.chat-cat')?.getAttribute('class')).toMatch(/thinking/));
+        finish();
+        await screen.findByText('Done.');
     });
 });

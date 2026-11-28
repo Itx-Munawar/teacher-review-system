@@ -666,7 +666,7 @@ body {
 .review-reply-hint {
     margin-left: auto;
     font-size: 0.72rem;
-    color: #6a7286;
+    color: var(--muted, #5a6170);
 }
 
 .review-replies {
@@ -690,7 +690,7 @@ body {
     align-items: center;
     gap: 8px;
     font-size: 0.74rem;
-    color: #6a7286;
+    color: var(--muted, #5a6170);
     margin-bottom: 2px;
 }
 
@@ -8497,7 +8497,7 @@ body {
 .teacher-card .compare-toggle-btn.compare-toggle-btn-active {
     background: var(--gold);
     border-color: var(--gold);
-    color: var(--ink);
+    color: #ffffff;
     box-shadow: none;
 }
 
@@ -8538,7 +8538,7 @@ body {
     border: 1px solid var(--gold);
     border-radius: var(--r-sm);
     background: var(--gold);
-    color: var(--ink);
+    color: #ffffff;
     font-family: var(--font-sans);
     font-size: 0.875rem;
     font-weight: 600;
@@ -8561,9 +8561,9 @@ body {
 .btn-write-review:hover,
 .btn-submit:hover:not(:disabled),
 .profile-cta:hover {
-    background: #325bb3;
-    border-color: #325bb3;
-    color: var(--ink);
+    background: var(--navy-deep, #182c5b);
+    border-color: var(--navy-deep, #182c5b);
+    color: #ffffff;
     transform: none;
     filter: none;
     box-shadow: none;
@@ -9100,7 +9100,7 @@ body {
     border: 1px solid var(--gold);
     border-radius: var(--r-sm);
     background: var(--gold);
-    color: var(--ink);
+    color: #ffffff;
     font-family: var(--font-sans);
     font-size: 0.8125rem;
     font-weight: 600;
@@ -9108,7 +9108,9 @@ body {
 }
 
 .install-prompt-btn:hover {
-    background: #325bb3;
+    background: var(--navy-deep, #182c5b);
+    border-color: var(--navy-deep, #182c5b);
+    color: #ffffff;
     transform: none;
     box-shadow: none;
 }
@@ -10987,8 +10989,8 @@ body {
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: var(--gold);
-    color: var(--ink);
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
     transition: transform 0.3s var(--ease-out);
 }
 
@@ -11664,3 +11666,13 @@ html body .teacher-detail .review-helpful,
 html body .back-button,
 html body .section-pill,
 html body .review-helpful { border-radius: var(--r-md) !important; }
+
+/* Phones/tablets: every text field is at least 16px so iOS never zooms in on
+   focus (Q&A, login, contact, dropdown search, chat and review forms alike). */
+@media (max-width: 768px) {
+    html body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]),
+    html body textarea,
+    html body select {
+        font-size: 16px;
+    }
+}

@@ -97,7 +97,7 @@
     cursor: pointer;
 }
 .chat-icon-btn:hover { background: rgba(255, 255, 255, 0.1); }
-.chat-icon-btn:focus-visible { outline: 2px solid var(--gold, #244082); outline-offset: 2px; }
+.chat-icon-btn:focus-visible { outline: 2px solid var(--focus-on-dark, #ffffff); outline-offset: 2px; }
 
 .chat-messages {
     flex: 1;
@@ -231,13 +231,13 @@
     padding: 8px 12px;
     border: 1px dashed rgba(36, 64, 130, 0.8);
     border-radius: 14px;
-    background: rgba(232, 207, 154, 0.18);
+    background: var(--navy-tint, #eef1f8);
     color: var(--ink-soft, #3d414b);
     font: 500 0.84rem/1.35 var(--font-sans, system-ui, sans-serif);
     text-align: left;
     cursor: pointer;
 }
-.chat-suggestion:hover { background: rgba(232, 207, 154, 0.4); }
+.chat-suggestion:hover { background: #dfe5f3; }
 
 .chat-input-row {
     display: flex;
@@ -271,11 +271,12 @@
     border: none;
     border-radius: 12px;
     background: var(--gold, #244082);
-    color: var(--plum-950, #0d1120);
+    color: #fff;
     cursor: pointer;
 }
+.chat-send-btn:hover:not(:disabled) { background: var(--navy-deep, #182c5b); }
 .chat-send-btn:disabled { opacity: 0.45; cursor: default; }
-.chat-send-btn:focus-visible { outline: 2px solid var(--plum-800, #1a2033); outline-offset: 2px; }
+.chat-send-btn:focus-visible { outline: 2px solid var(--navy-deep, #182c5b); outline-offset: 2px; }
 
 .chat-disclaimer {
     margin: 0;
@@ -322,4 +323,24 @@
    launcher (which sat on top of list buttons) is not needed. */
 @media (max-width: 768px) {
     .chat-launcher { display: none; }
+}
+
+/* Phones/tablets: no iOS zoom-on-focus (inputs >= 16px) and finger-sized
+   targets (>= 44px) for the small chat controls. */
+@media (max-width: 768px) {
+    .chat-input,
+    .chat-feedback-comment input { font-size: 16px; }
+    .chat-feedback-comment input { min-height: 44px; }
+    .chat-feedback-comment button { min-height: 44px; }
+    .chat-teacher-chip {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 8px 14px;
+        font-size: 0.86rem;
+    }
+    .chat-feedback-btn { width: 44px; height: 44px; }
+    .chat-retry-btn { min-height: 44px; }
+    .chat-suggestion { min-height: 44px; }
+    .chat-send-btn { width: 44px; height: 44px; }
 }

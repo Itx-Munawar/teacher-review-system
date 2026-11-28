@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { OPEN_CHAT_EVENT } from '../utils/chatEvents';
+import { OPEN_CHAT_EVENT, setChatTabMood } from '../utils/chatEvents';
 import ChatCat, { type CatMood } from './ChatCat';
 import { sendChatMessage, sendChatFeedback, type ChatTeacherRef } from '../services/api';
 
@@ -178,18 +177,17 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
     // Phones: the cat lives inside the bottom nav as the "Ask AI" tab icon, so
     // it never sits on top of page content. The hello bubble (once per
     // session) floats just above that tab.
-    const [perch, setPerch] = useState<{ left: number; bottom: number; icon: Element } | null>(null);
+    const [perch, setPerch] = useState<{ left: number; bottom: number } | null>(null);
     useEffect(() => {
         let observer: ResizeObserver | null = null;
         const measure = () => {
             const nav = document.querySelector('.bottom-nav');
             const tab = document.querySelector('.bottom-nav-item[data-key="ai"]');
-            const icon = tab?.querySelector('.bottom-nav-icon');
-            if (!nav || !tab || !icon || window.getComputedStyle(nav).display === 'none') { setPerch(null); return; }
+            if (!nav || !tab || window.getComputedStyle(nav).display === 'none') { setPerch(null); return; }
             const n = nav.getBoundingClientRect();
             const t = tab.getBoundingClientRect();
-            const next = { left: Math.round(t.left + t.width / 2), bottom: Math.round(window.innerHeight - n.top + 8), icon };
-            setPerch((prev) => (prev && prev.left === next.left && prev.bottom === next.bottom && prev.icon === icon ? prev : next));
+            const next = { left: Math.round(t.left + t.width / 2), bottom: Math.round(window.innerHeight - n.top + 8) };
+            setPerch((prev) => (prev && prev.left === next.left && prev.bottom === next.bottom ? prev : next));
             if (!observer && typeof ResizeObserver !== 'undefined') {
                 observer = new ResizeObserver(measure);
                 observer.observe(nav);
@@ -203,12 +201,11 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
             observer?.disconnect();
         };
     }, []);
+    // The tab's cat (rendered by BottomNav via iconNode) mirrors this mood.
     useEffect(() => {
-        if (!perch?.icon) return undefined;
-        const tab = perch.icon.closest('.bottom-nav-item');
-        tab?.classList.add('has-chat-cat');
-        return () => tab?.classList.remove('has-chat-cat');
-    }, [perch?.icon]);
+        setChatTabMood(open ? catMood : 'idle');
+    }, [open, catMood]);
+    useEffect(() => () => setChatTabMood('idle'), []);
     // Any scroll dismisses the hello bubble.
     useEffect(() => {
         if (!perch || !hint) return undefined;
@@ -392,7 +389,6 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
                     <span className="chat-launcher-label">Ask AI</span>
                 </button>
             )}
-            {perch && createPortal(<ChatCat size={27} mood={open ? catMood : 'idle'} className="chat-cat-tab" />, perch.icon)}
             {!open && !raised && perch && hint && (
                 <div className="chat-cat-hint-mobile-wrap" style={{ left: perch.left, bottom: perch.bottom }}>
                     <button type="button" className="chat-cat-hint chat-cat-hint-mobile" onClick={() => setOpen(true)}>
