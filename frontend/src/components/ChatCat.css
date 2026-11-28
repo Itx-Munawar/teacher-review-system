@@ -172,6 +172,10 @@
 .bottom-nav-icon .chat-cat-tab {
     width: 27px;
     height: 27px;
+    /* The cat is rendered through a React portal, so React would route its
+       clicks to the chat widget instead of the tab button. Let taps fall
+       through to the button underneath. */
+    pointer-events: none;
 }
 
 .chat-cat-hint-mobile-wrap {
