@@ -967,6 +967,7 @@ const App: React.FC = () => {
         <div className="app">
             <ToastHost toasts={toasts} onDismiss={dismissToast} />
             {reviewSuccess && compareList.length === 0 && !isComparing && !showQnA && <InstallPrompt />}
+            {!reviewSuccess && compareList.length === 0 && !isComparing && !showAdminPanel && !location.pathname.startsWith('/admin') && <InstallPrompt trigger="visit" />}
             <PullToRefresh onRefresh={handlePullRefresh}>
                 <AppHeader
                     showMobileMenu={showMobileMenu}

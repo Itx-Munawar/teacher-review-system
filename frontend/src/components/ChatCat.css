@@ -203,3 +203,6 @@
         transition: none !important;
     }
 }
+
+/* While the install popup is up, the cat's hello bubble would sit on top of it. */
+body:has(.install-prompt) .chat-cat-hint-mobile-wrap { display: none; }
