@@ -3,6 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <link rel="icon" href="/favicon.ico" />
+    <!-- Hides the home-page loading shell on other routes before first paint. -->
+    <script src="/shell-route.js"></script>
+    <style>.no-shell .app-shell { display: none; }</style>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#1f1229" />
 
@@ -123,7 +126,40 @@
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Static first paint: the real header and list skeletons, styled by
+           the normal stylesheet, shown while the app script downloads.
+           React replaces all of this when it mounts (createRoot clears #root). -->
+      <div class="app app-shell" aria-busy="true">
+        <header class="header" role="banner">
+          <div class="header-top">
+            <a class="header-brand" href="/" aria-label="UMT Teacher Reviews - go to start page">
+              <img src="/umt-logo.webp" alt="UMT Logo" class="header-logo" width="48" height="48" decoding="async" />
+              <h1 style="margin:0">UMT Teacher Reviews</h1>
+            </a>
+          </div>
+          <p class="header-tagline">Reviews from UMT students, for UMT students.</p>
+        </header>
+        <div class="container">
+          <div class="sidebar">
+            <div class="teacher-list" role="status" aria-label="Loading teachers">
+          <div class="skeleton-card"><div class="skeleton skeleton-avatar"></div><div class="skeleton-card-text"><div class="skeleton" style="width:70%;height:1.1rem;border-radius:8px"></div><div class="skeleton" style="width:50%;height:.85rem;border-radius:8px"></div><div class="skeleton" style="width:35%;height:.75rem;border-radius:8px"></div></div></div>
+          <div class="skeleton-card"><div class="skeleton skeleton-avatar"></div><div class="skeleton-card-text"><div class="skeleton" style="width:70%;height:1.1rem;border-radius:8px"></div><div class="skeleton" style="width:50%;height:.85rem;border-radius:8px"></div><div class="skeleton" style="width:35%;height:.75rem;border-radius:8px"></div></div></div>
+          <div class="skeleton-card"><div class="skeleton skeleton-avatar"></div><div class="skeleton-card-text"><div class="skeleton" style="width:70%;height:1.1rem;border-radius:8px"></div><div class="skeleton" style="width:50%;height:.85rem;border-radius:8px"></div><div class="skeleton" style="width:35%;height:.75rem;border-radius:8px"></div></div></div>
+          <div class="skeleton-card"><div class="skeleton skeleton-avatar"></div><div class="skeleton-card-text"><div class="skeleton" style="width:70%;height:1.1rem;border-radius:8px"></div><div class="skeleton" style="width:50%;height:.85rem;border-radius:8px"></div><div class="skeleton" style="width:35%;height:.75rem;border-radius:8px"></div></div></div>
+          <div class="skeleton-card"><div class="skeleton skeleton-avatar"></div><div class="skeleton-card-text"><div class="skeleton" style="width:70%;height:1.1rem;border-radius:8px"></div><div class="skeleton" style="width:50%;height:.85rem;border-radius:8px"></div><div class="skeleton" style="width:35%;height:.75rem;border-radius:8px"></div></div></div>
+            </div>
+          </div>
+          <main class="main-content app-shell-main" aria-hidden="true">
+            <div class="skeleton" style="width:38%;height:1rem;border-radius:8px;margin-bottom:1.4rem"></div>
+            <div class="skeleton" style="width:82%;height:2.6rem;border-radius:10px;margin-bottom:.8rem"></div>
+            <div class="skeleton" style="width:64%;height:2.6rem;border-radius:10px;margin-bottom:1.6rem"></div>
+            <div class="skeleton" style="width:90%;height:1rem;border-radius:8px;margin-bottom:.6rem"></div>
+            <div class="skeleton" style="width:70%;height:1rem;border-radius:8px"></div>
+          </main>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/index.tsx"></script>
   </body>
 </html>

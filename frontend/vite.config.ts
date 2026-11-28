@@ -15,6 +15,17 @@ export default defineConfig({
   build: {
     outDir: 'build',
     sourcemap: true,
+    rollupOptions: {
+      output: {
+        // React, the router and axios change far less often than the app
+        // code. In their own chunk they stay in the browser cache across
+        // deploys, so a returning visitor only re-downloads the app part.
+        manualChunks(id) {
+          if (/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom|axios)\//.test(id)) return 'vendor';
+          return undefined;
+        },
+      },
+    },
   },
   test: {
     environment: 'jsdom',

@@ -3,11 +3,16 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import './index.css';
 import App from './App';
+import ErrorBoundary from './components/ErrorBoundary';
+import { purgeSaved } from './services/teacherSnapshot';
 import { registerServiceWorker } from './services/registerServiceWorker';
 import { installErrorReporter } from './utils/errorReporter';
 import { trackEvent } from './services/api';
 
 installErrorReporter();
+
+// Drop expired or surplus saved teacher lists (see services/teacherSnapshot.ts).
+purgeSaved();
 
 // One anonymous "visit" per browser per 30 minutes of activity (shared by
 // all tabs) for the admin Analytics tab. Admin pages are not counted.
@@ -48,6 +53,8 @@ const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement)
 root.render(
     <React.StrictMode>
         <BrowserRouter>
+            {/* Catches a route chunk that fails to download (offers a reload). */}
+            <ErrorBoundary>
             <Suspense fallback={<div className="loading" role="status">Loading…</div>}>
             <Routes>
                 <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -62,6 +69,7 @@ root.render(
                 <Route path="*" element={<App />} />
             </Routes>
             </Suspense>
+            </ErrorBoundary>
         </BrowserRouter>
     </React.StrictMode>
 );

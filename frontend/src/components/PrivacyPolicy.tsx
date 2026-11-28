@@ -51,6 +51,11 @@ const PrivacyPolicy: React.FC = () => (
             <li>Admins who sign in get a secure HttpOnly session cookie.</li>
         </ul>
         <p>
+            To load faster, your browser also keeps a saved copy of the public teacher list (in its local
+            storage) and shows it while the live list loads. It contains only public teacher names,
+            departments and review counts, no personal data, and copies older than a week are deleted.
+        </p>
+        <p>
             Our hosting and network providers (Vercel, Render and Cloudflare) may also log IP addresses
             at the platform level, as part of running and protecting their services.
         </p>

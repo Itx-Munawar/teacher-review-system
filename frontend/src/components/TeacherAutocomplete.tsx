@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { searchAllTeachers } from '../services/api';
+import { searchWithSnapshotFallback } from '../services/teacherSnapshot';
 import { debounce } from '../utils/debounce';
 import type { DebouncedFunction } from '../utils/debounce';
 import Avatar from './Avatar';
@@ -56,17 +57,28 @@ const TeacherAutocomplete: React.FC<TeacherAutocompleteProps> = ({
             const controller = new AbortController();
             abortRef.current = controller;
 
-            try {
-                const res = await searchAllTeachers(rawQuery, 8, controller.signal);
-                if (requestId !== requestIdRef.current || controller.signal.aborted) return;
-                setSuggestions(res.data || []);
+            const isCurrent = () => requestId === requestIdRef.current && !controller.signal.aborted;
+            const showSuggestions = (list: Teacher[]) => {
+                setSuggestions(list);
                 setActiveIndex(-1);
                 // Don't pop the dropdown open if the user has already left.
                 if (boxRef.current && boxRef.current.contains(document.activeElement)) {
                     setOpen(true);
                 }
+            };
+            let showedProvisional = false;
+            try {
+                // A sleeping API can take many seconds to answer: after a short
+                // wait, suggest matches from the build snapshot; live replaces them.
+                const res = await searchWithSnapshotFallback(
+                    searchAllTeachers(rawQuery, 8, controller.signal), rawQuery, 8,
+                    (matches) => { if (isCurrent() && matches.length) { showedProvisional = true; showSuggestions(matches); } },
+                );
+                if (!isCurrent()) return;
+                showSuggestions(res.data || []);
             } catch {
-                if (requestId !== requestIdRef.current || controller.signal.aborted) return;
+                if (!isCurrent()) return;
+                if (showedProvisional) return; // keep the snapshot matches rather than nothing
                 setSuggestions([]);
                 setOpen(false);
             }

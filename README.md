@@ -95,6 +95,25 @@ in the **Reports** tab of the admin panel.
   `backend/.env.example`, including `CORS_ALLOWED_ORIGINS` and the production
   `FRONTEND_URL`.
 
+### Teacher list snapshot
+
+`frontend/public/teachers-snapshot.json` is shown while the backend wakes. It
+refreshes on every Vercel build (or `npm run snapshot` locally). To protect
+against a half-empty API answer, a new snapshot with under 80% of the current
+file's teachers is refused and the old file kept. After a deliberate large
+removal of teachers, reset it once: run `npm run snapshot:reset` in `frontend/`
+and commit the new file, or set `SNAPSHOT_ALLOW_SHRINK=1` on Vercel for one
+deploy and then remove it.
+
+### Rate limits
+
+Limiters are keyed per visitor behind Vercel + Cloudflare (`backend/lib/clientIp.js`),
+with a larger shared cap per connecting address. Watch real 429 responses
+before tuning the multipliers in `backend/lib/limiters.js`; a signed anonymous
+visitor cookie is a possible later refinement for students sharing one campus
+IP. Re-check keys after any hosting change with the admin-only
+`GET /api/admin/ip-check` from two different networks.
+
 Do not commit `.env` files. Never commit a scraped faculty directory or seeded
 admin credentials.
 

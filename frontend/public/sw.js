@@ -14,6 +14,7 @@ const SHELL_CACHE = 'umt-reviews-shell-v3';
 const SHELL_URLS = [
     '/',
     '/index.html',
+    '/shell-route.js',
     '/manifest.json',
     '/logo192.png',
     '/logo512.png',

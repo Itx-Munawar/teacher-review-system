@@ -7,7 +7,8 @@
 
 const express = require('express');
 const crypto = require('crypto');
-const rateLimit = require('express-rate-limit');
+// Paired per-visitor + per-connecting-address limits (see lib/limiters.js).
+const { rateLimit } = require('../lib/limiters');
 const { body, validationResult } = require('express-validator');
 const { LRUCache } = require('lru-cache');
 const { loadKnowledge, selectContext, detectReplyLanguage, romanUrduShare, DEFAULT_CONTEXT_CHARS, DEFAULT_GENERAL_CONTEXT_CHARS } = require('../lib/chatKnowledge');
@@ -38,6 +39,8 @@ const CACHE_DAYS = () => Math.max(1, parseInt(process.env.CHAT_CACHE_DAYS, 10) |
 const chatBurstLimiter = rateLimit({
     windowMs: 60 * 1000,
     max: parseInt(process.env.CHAT_PER_MINUTE, 10) || 6,
+    // Students behind the same Vercel server share the coarse cap (10x).
+    coarse: 10,
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'You are sending messages too fast. Please wait a moment.', code: 'rate_limited' },
@@ -49,6 +52,7 @@ const chatBurstLimiter = rateLimit({
 const chatDailyLimiter = rateLimit({
     windowMs: 24 * 60 * 60 * 1000,
     max: parseInt(process.env.CHAT_PER_DAY, 10) || 40,
+    coarse: 10,
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'You have reached today\'s chat limit. Please come back tomorrow.', code: 'daily_limit' },

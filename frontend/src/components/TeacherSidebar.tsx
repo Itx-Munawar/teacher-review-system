@@ -33,7 +33,18 @@ interface TeacherSidebarProps {
     loadMore: () => void;
     teachers: Teacher[];
     totalTeachersCount: number;
+    /** Where the list came from: a saved copy is shown until the live API answers. */
+    listSource?: 'live' | 'updating' | 'offline';
+    /** When the saved copy on screen was saved (ms); shown if it is over a day old. */
+    listAsOf?: number | null;
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** " (as of 21 Nov)" for saved copies older than a day, otherwise "". */
+export const asOfLabel = (asOf: number | null | undefined, now = Date.now()): string => {
+    if (!asOf || !Number.isFinite(asOf) || now - asOf <= DAY_MS) return '';
+    return ` (as of ${new Date(asOf).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })})`;
+};
 
 /** Left column: teacher search, sort/department filters and the paginated teacher list. */
 const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
@@ -62,6 +73,8 @@ const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
     loadMore,
     teachers,
     totalTeachersCount,
+    listSource = 'live',
+    listAsOf = null,
 }) => (
     <div className={`sidebar${hiddenOnMobile ? ' sidebar-hidden-mobile' : ''}${intro ? ' sidebar-with-intro' : ''}`}>
         {intro}
@@ -123,6 +136,15 @@ const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
                 <div className="no-results">No teachers match your search. Try a shorter name or a department.</div>
             ) : (
                 <>
+                    {listSource !== 'live' && (
+                        <div className={`list-source-note list-source-${listSource}`} role="status">
+                            {listSource === 'updating' ? (
+                                <><span className="list-source-dot" aria-hidden="true" /> Showing the saved list{asOfLabel(listAsOf)}, updating…</>
+                            ) : (
+                                <>Showing the saved list{asOfLabel(listAsOf)}, the live list could not load. <button onClick={() => loadTeachers(1)} className="retry-btn">Retry</button></>
+                            )}
+                        </div>
+                    )}
                     {displayTeachers.map((teacher: Teacher, index: number) => (
                         <div
                             key={teacher.id}
@@ -157,14 +179,14 @@ const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
                         </div>
                     ))}
                     {loadingMore && <div className="loading-more">Loading more teachers...</div>}
-                    {!isSearching && hasMore && !loadingMore && (
+                    {!isSearching && hasMore && !loadingMore && listSource === 'live' && (
                         <div className="load-more-container">
                             <button onClick={loadMore} className="load-more-btn">
                                 Show more teachers ({teachers.length} / {totalTeachersCount})
                             </button>
                         </div>
                     )}
-                    {!isSearching && !hasMore && teachers.length > 0 && (
+                    {!isSearching && !hasMore && listSource === 'live' && teachers.length > 0 && (
                 <div className="end-of-list">You've seen all {totalTeachersCount} teachers</div>
                     )}
                 </>

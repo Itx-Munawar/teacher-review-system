@@ -70,6 +70,14 @@ Status key: **Done** · **In progress** · **Planned** · **Needs input** (accou
 - Source maps are not publicly served (403).
 - Admin is already `Disallow`ed in `robots.txt`.
 
+## Phase B notes
+
+- Snapshot reset procedure after a deliberate large removal of teachers: see
+  README "Teacher list snapshot" (`npm run snapshot:reset` or
+  `SNAPSHOT_ALLOW_SHRINK=1` for one Vercel deploy).
+- Rate limits: monitor real 429s before tuning the multipliers; a signed
+  anonymous visitor cookie is a possible later refinement.
+
 ## External prerequisites
 
 - Item 20 needs a Sentry DSN (or another error-tracking provider).

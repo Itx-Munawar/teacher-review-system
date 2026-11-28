@@ -1,6 +1,24 @@
-// Per-IP rate limiters.
+// Per-visitor rate limiters.
+//
+// Every limiter is a pair (an array of two middlewares, which Express runs
+// in order): first a coarse limit `coarse` times larger, keyed on the
+// connecting address, then the per-visitor limit keyed on clientKey (last,
+// so its RateLimit headers are the ones the visitor sees). Behind Vercel the
+// connecting address is a Vercel server shared by many students, so the
+// coarse cap is generous; on direct calls it is the caller's real address,
+// so made-up X-Forwarded-For values cannot get past it. See lib/clientIp.js.
 
-const rateLimit = require('express-rate-limit');
+const expressRateLimit = require('express-rate-limit');
+const { clientKey, connectingKey } = require('./clientIp');
+
+/**
+ * Same options as express-rate-limit, plus `coarse` (multiplier for the
+ * shared cap, default 6). Returns [perConnectingAddress, perVisitor].
+ */
+const rateLimit = ({ coarse = 6, ...options }) => [
+    expressRateLimit({ ...options, max: options.max * coarse, keyGenerator: connectingKey }),
+    expressRateLimit({ ...options, keyGenerator: clientKey }),
+];
 
 // Rate limiting
 const reviewLimiter = rateLimit({
@@ -18,6 +36,7 @@ const loginLimiter = rateLimit({
 const searchLimiter = rateLimit({
     windowMs: 60 * 1000,
     max: 120,
+    coarse: 20,
     message: { error: 'Too many search requests. Please try again later.' }
 });
 
@@ -61,6 +80,7 @@ const resetUseLimiter = rateLimit({
 const voteLimiter = rateLimit({
     windowMs: 60 * 60 * 1000,
     max: 120,
+    coarse: 20,
     message: { error: 'Too many votes. Please try again later.' }
 });
 
@@ -68,6 +88,7 @@ const voteLimiter = rateLimit({
 const trackLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 200,
+    coarse: 20,
     standardHeaders: false,
     legacyHeaders: false,
     message: { error: 'Too many events' }
@@ -77,12 +98,14 @@ const trackLimiter = rateLimit({
 const clientErrorLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 30,
+    coarse: 20,
     standardHeaders: false,
     legacyHeaders: false,
     message: { error: 'Too many error reports' }
 });
 
 module.exports = {
+    rateLimit,
     reviewLimiter,
     loginLimiter,
     searchLimiter,

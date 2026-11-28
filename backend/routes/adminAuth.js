@@ -14,6 +14,7 @@ const { loginLimiter, resetLimiter, setupLimiter, resetUseLimiter } = require('.
 const { sendEmail } = require('../lib/email');
 const { generateTotpSecret, totpVerify, totpProvisioningUri } = require('../lib/totp');
 const { signAdminToken, verifyAdmin, passwordProblem, DUMMY_HASH, hasAdminSession } = require('../lib/auth');
+const { clientAddresses, clientKey, connectingKey } = require('../lib/clientIp');
 const { createAuditLog } = require('../lib/audit');
 
 const router = express.Router();
@@ -93,6 +94,32 @@ router.post('/api/admin/login', loginLimiter, csrfValidate, async (req, res) => 
         console.error('Login error:', error);
         res.status(500).json({ error: 'Login error' });
     }
+});
+
+// GET /api/admin/ip-check - what the app sees about the caller's address.
+// Admin only; it shows only the admin's own request. Used to verify the
+// rate-limit keys (lib/clientIp.js) after a hosting or proxy change: open it
+// from two different networks and the "clientKey" values must differ.
+router.get('/api/admin/ip-check', verifyAdmin, (req, res) => {
+    const pick = (name) => (req.headers[name] === undefined ? null : String(req.headers[name]));
+    const addresses = clientAddresses(req);
+    res.set('Cache-Control', 'no-store');
+    res.json({
+        reqIp: req.ip,
+        socketAddress: req.socket?.remoteAddress ?? null,
+        trustProxy: req.app.get('trust proxy'),
+        clientAddresses: addresses,
+        clientKey: clientKey(req),
+        connectingKey: connectingKey(req),
+        headers: {
+            'x-forwarded-for': pick('x-forwarded-for'),
+            'cf-connecting-ip': pick('cf-connecting-ip'),
+            'true-client-ip': pick('true-client-ip'),
+            'x-real-ip': pick('x-real-ip'),
+            'x-vercel-forwarded-for': pick('x-vercel-forwarded-for'),
+            'x-vercel-id': pick('x-vercel-id'),
+        },
+    });
 });
 
 // GET /api/admin/me - validate the current admin session

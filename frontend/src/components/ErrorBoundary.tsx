@@ -10,6 +10,16 @@ interface Props {
     onError?: (error: Error, errorInfo: ErrorInfo) => void;
 }
 
+/**
+ * True for the errors browsers throw when a lazily loaded part of the app
+ * cannot be downloaded: usually a tab opened before a deploy asking for a
+ * file the new build no longer has (or a dropped connection).
+ */
+export const isChunkLoadError = (error: unknown): boolean => {
+    const message = error instanceof Error ? `${error.name} ${error.message}` : String(error ?? '');
+    return /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk [\w-]+ failed/i.test(message);
+};
+
 interface State {
     hasError: boolean;
     error: Error | null;
@@ -37,8 +47,27 @@ class ErrorBoundary extends Component<Props, State> {
 
     render() {
         if (this.state.hasError) {
-            if (this.props.fallback) {
+            if (this.props.fallback !== undefined) {
                 return this.props.fallback;
+            }
+
+            if (isChunkLoadError(this.state.error)) {
+                return (
+                    <div className="error-boundary" role="alert">
+                        <div className="error-boundary-content">
+                            <Icon name="info" size={48} />
+                            <h2>This part of the site could not load</h2>
+                            <p className="error-boundary-message">
+                                The site was probably just updated, or the connection dropped. Reload to get the latest version.
+                            </p>
+                            <div className="error-boundary-actions">
+                                <button onClick={() => window.location.reload()} className="btn-submit">
+                                    Reload Page
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
             }
 
             return (

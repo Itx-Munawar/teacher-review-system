@@ -10,6 +10,11 @@ import {
     submitReview,
     getChatStatus
 } from './services/api';
+import {
+    readSavedPage, savePage, loadSnapshot, pageFromSnapshot,
+    readSavedDepartments, saveDepartments, searchWithSnapshotFallback,
+    type TeacherPage,
+} from './services/teacherSnapshot';
 import { SITE_URL } from './utils/siteUrl';
 import { applySeo } from './utils/seo';
 import { mapTeacherDetail } from './utils/teacherDetail';
@@ -18,8 +23,6 @@ import InstallPrompt from './components/InstallPrompt';
 import PullToRefresh from './components/PullToRefresh';
 import BottomNav from './components/BottomNav';
 import TeacherDetailView from './components/TeacherDetailView';
-import ReviewFormModal from './components/ReviewFormModal';
-import QuestionsView from './components/QuestionsView';
 import ErrorBoundary from './components/ErrorBoundary';
 import ChunkFallback from './components/ChunkFallback';
 import AdminScreen from './components/AdminScreen';
@@ -59,6 +62,10 @@ const readSavedCompareList = (): Teacher[] => {
 const CompareView = lazy(() => import('./components/CompareView'));
 // The review assistant only loads once the server says it is switched on.
 const ChatWidget = lazy(() => import('./components/ChatWidget'));
+// The Q&A board and the review form are opened by a click, not on the first
+// screen, so they load on demand too.
+const QuestionsView = lazy(() => import('./components/QuestionsView'));
+const ReviewFormModal = lazy(() => import('./components/ReviewFormModal'));
 
 // ========== MAIN APP ==========
 const App: React.FC = () => {
@@ -147,18 +154,78 @@ const App: React.FC = () => {
     }, []);
 
     // ========== TEACHER LOADING (PAGINATED) ==========
+    // Page 1 shows a saved copy instantly (last-seen list, or the build
+    // snapshot for first-time visitors) while the live request runs; the live
+    // answer always replaces it. See services/teacherSnapshot.ts.
+    // 'live' = the list came from the API; 'updating' = a saved copy is shown
+    // and the live request is still running; 'offline' = a saved copy is
+    // shown because the live request failed.
+    const [listSource, setListSource] = useState<'live' | 'updating' | 'offline'>('live');
+    // When the saved copy on screen was saved (ms), so the note can say
+    // "as of <date>" for older copies; null for live lists.
+    const [listAsOf, setListAsOf] = useState<number | null>(null);
+    // Latest-wins guard: every page-1 load (sort/filter change, refresh)
+    // starts a new list generation; responses for an older generation, on
+    // any page, are dropped so an old sort never lands in the new list.
+    const listRequestRef = useRef(0);
+    const showingSavedRef = useRef(false);
+    // sort|department of the live list currently on screen (null if none).
+    const liveListKeyRef = useRef<string | null>(null);
+
     const loadTeachers = useCallback(async (page: number = 1, retryCount: number = 0) => {
+        const department = departmentFilter || '';
+        const listKey = `${sortBy}|${department}`;
+        const generation = page === 1 ? ++listRequestRef.current : listRequestRef.current;
+        const isCurrent = () => generation === listRequestRef.current;
+        // A refresh/Retry of the live list already on screen keeps that list
+        // up (no skeleton, no saved copy) until the new answer arrives.
+        const refreshingLive = page === 1 && liveListKeyRef.current === listKey;
+        let liveSettled = false;
+        const showSaved = (saved: TeacherPage | null) => {
+            if (!saved || liveSettled || !isCurrent()) return;
+            showingSavedRef.current = true;
+            liveListKeyRef.current = null;
+            setTeachers(saved.teachers);
+            setHasMore(saved.pagination.totalPages > 1);
+            setTotalTeachersCount(saved.pagination.total);
+            setListAsOf(saved.savedAt ?? null);
+            setListSource('updating');
+            setLoading(false);
+        };
         try {
-            if (page === 1) setLoading(true);
-            else setLoadingMore(true);
+            if (page === 1) {
+                // A new list replaces any “Show more” still loading for the old one.
+                setLoadingMore(false);
+                if (refreshingLive) {
+                    // keep the current live list visible
+                } else if (retryCount === 0) {
+                    setLoading(true);
+                    showingSavedRef.current = false;
+                    const saved = readSavedPage(sortBy, department);
+                    if (saved) showSaved(saved);
+                    else loadSnapshot().then((snap) => { if (snap) showSaved(pageFromSnapshot(snap, sortBy, department)); });
+                } else if (showingSavedRef.current) {
+                    setLoading(false);
+                    setListSource('updating');
+                } else {
+                    setLoading(true);
+                }
+            } else setLoadingMore(true);
             setError(null);
 
             const response = await getTeachers(page, sortBy, departmentFilter || undefined);
+            liveSettled = true;
+            if (!isCurrent()) return;
             const data = response.data;
             const newTeachers = data.teachers || [];
 
             if (page === 1) {
                 setTeachers(newTeachers);
+                showingSavedRef.current = false;
+                liveListKeyRef.current = listKey;
+                setListSource('live');
+                setListAsOf(null);
+                savePage(sortBy, department, data);
             } else {
                 setTeachers(prev => [...prev, ...newTeachers]);
             }
@@ -168,6 +235,8 @@ const App: React.FC = () => {
                 setTotalTeachersCount(data.pagination.total);
             }
         } catch (err) {
+            liveSettled = true;
+            if (!isCurrent()) return;
             console.error('Failed to load teachers:', err);
             const axiosErr = err as { code?: string; message?: string };
             if (retryCount === 0 && (axiosErr.code === 'ECONNABORTED' || axiosErr.message?.includes('timeout'))) {
@@ -175,18 +244,37 @@ const App: React.FC = () => {
                 setTimeout(() => loadTeachers(page, 1), 2000);
                 return;
             }
-            setError('Failed to load teachers. Please refresh the page.');
+            if (page === 1 && showingSavedRef.current) {
+                // Keep the saved list on screen, clearly marked as not live,
+                // instead of replacing it with an error.
+                setListSource('offline');
+            } else if (!(page === 1 && refreshingLive)) {
+                // (A failed refresh of a live list keeps that list on screen.)
+                setError('Failed to load teachers. Please refresh the page.');
+            }
         } finally {
-            if (page === 1) setLoading(false);
-            else setLoadingMore(false);
+            if (isCurrent()) {
+                if (page === 1) {
+                    if (liveSettled) setLoading(false);
+                } else setLoadingMore(false);
+            }
         }
     }, [sortBy, departmentFilter]);
 
     // Load departments for the filter dropdown (and the admin department picker).
     // Re-run after any teacher add/edit/delete so new departments show up site-wide.
+    // A saved copy fills the dropdown instantly; the live list replaces it.
     const loadDepartments = useCallback(() => {
+        const saved = readSavedDepartments();
+        if (saved) setDepartments((prev) => (prev.length ? prev : saved));
+        else loadSnapshot().then((snap) => {
+            if (snap && snap.departments.length) setDepartments((prev) => (prev.length ? prev : snap.departments));
+        });
         getDepartments().then((res) => {
-            if (res.data && Array.isArray(res.data)) setDepartments(res.data);
+            if (res.data && Array.isArray(res.data)) {
+                setDepartments(res.data);
+                saveDepartments(res.data);
+            }
         }).catch(() => { /* ignore */ });
     }, []);
 
@@ -214,7 +302,7 @@ const App: React.FC = () => {
     const { isAdminLoggedIn, showAdminPanel, openAdminPanel, loadAdminData, checkAdminLogin } = admin;
 
     // Pull-to-refresh reloads the teacher list from page 1
-    const handlePullRefresh = useCallback(() => loadTeachers(1), [loadTeachers]);
+    const handlePullRefresh = useCallback(() => { setCurrentPage(1); return loadTeachers(1); }, [loadTeachers]);
 
     // ========== SEARCH ==========
     // Typing filters the sidebar list to the matches as well as driving the
@@ -227,14 +315,25 @@ const App: React.FC = () => {
         const requestId = ++searchRequestRef.current;
         setIsSearching(true);
         setLoading(true);
+        // While a sleeping API wakes up, matches from the build snapshot are
+        // shown after a short wait; the live results replace them.
+        let showedProvisional = false;
         try {
-            const res = await searchAllTeachers(value, 50);
+            const res = await searchWithSnapshotFallback(searchAllTeachers(value, 50), value, 50, (matches) => {
+                // No snapshot match proves nothing (the live search also
+                // matches departments and similar-sounding names), so an empty
+                // provisional result is ignored instead of flashing "No teachers match".
+                if (requestId !== searchRequestRef.current || matches.length === 0) return;
+                showedProvisional = true;
+                setSearchResults(matches);
+                setLoading(false);
+            });
             if (requestId !== searchRequestRef.current) return;
             setSearchResults(res.data || []);
         } catch (searchErr) {
             if (requestId !== searchRequestRef.current) return;
             console.error('Search error:', searchErr);
-            setSearchResults([]);
+            if (!showedProvisional) setSearchResults([]);
         } finally {
             if (requestId === searchRequestRef.current) setLoading(false);
         }
@@ -277,11 +376,17 @@ const App: React.FC = () => {
     }, []);
 
     // Effects
+    // Load page 2+ when "Show more" bumps currentPage. loadTeachers is read
+    // through a ref: it changes identity on every sort/department change, and
+    // re-running this effect then (currentPage still 2 for one render) fetched
+    // page 2 of the new sort before the reset to page 1 below.
+    const loadTeachersRef = useRef(loadTeachers);
+    loadTeachersRef.current = loadTeachers;
     useEffect(() => {
         if (!isSearching && currentPage > 1) {
-            loadTeachers(currentPage);
+            loadTeachersRef.current(currentPage);
         }
-    }, [currentPage, isSearching, loadTeachers]);
+    }, [currentPage, isSearching]);
 
     // Reload page 1 when sort or department filter changes
     useEffect(() => {
@@ -292,8 +397,9 @@ const App: React.FC = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [sortBy, departmentFilter]);
 
+    // The first page itself is loaded by the sort/department effect above
+    // (it also runs on mount); loading it here too sent a duplicate request.
     useEffect(() => {
-        loadTeachers(1);
         if (hasAdminHint()) checkAdminLogin();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -356,6 +462,12 @@ const App: React.FC = () => {
         })();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [teacherIdParam, teacherDetailLoading]);
+
+    // Fetch the review form's code as soon as a teacher is open, so tapping
+    // "Write a review" opens it without waiting for a download.
+    useEffect(() => {
+        if (selectedTeacher) import('./components/ReviewFormModal').catch(() => { /* loads on click instead */ });
+    }, [selectedTeacher]);
 
     // Load related teachers in the same department
     useEffect(() => {
@@ -755,10 +867,11 @@ const App: React.FC = () => {
     };
 
     const loadMore = useCallback(() => {
-        if (!isSearching && hasMore && !loadingMore) {
+        // Page 2 waits for the live page 1, so a saved list never mixes with live pages.
+        if (!isSearching && hasMore && !loadingMore && listSource === 'live') {
             setCurrentPage(prev => prev + 1);
         }
-    }, [isSearching, hasMore, loadingMore]);
+    }, [isSearching, hasMore, loadingMore, listSource]);
 
     const handleLoadMoreTeachers = useCallback(() => {
         if (!loadingMore) {
@@ -894,12 +1007,16 @@ const App: React.FC = () => {
                     loadMore={loadMore}
                     teachers={teachers}
                     totalTeachersCount={totalTeachersCount}
+                    listSource={isSearching ? 'live' : listSource}
+                    listAsOf={listAsOf}
                 />
 
                 <main className={`main-content${selectedTeacher && !isComparing ? ' main-content-detail' : ''}`} id="main-content" ref={mainContentRef}>
                 <ErrorBoundary>
                     {showQnA ? (
+                        <Suspense fallback={<ChunkFallback />}>
                         <QuestionsView onOpenTeacher={handleTeacherClick} onBack={handleTabHome} />
+                        </Suspense>
                     ) : isComparing ? (
                         <Suspense fallback={<ChunkFallback />}>
                         <CompareView
@@ -955,6 +1072,22 @@ const App: React.FC = () => {
                 <ContactModal onClose={() => setShowContactModal(false)} />
             )}
             {showReviewForm && selectedTeacher && (
+                // The form is a separate download: if it cannot load (e.g. the
+                // site was updated since this tab opened) say so in the modal
+                // instead of crashing the page around it.
+                <ErrorBoundary fallback={
+                    <div className="modal-overlay" role="presentation" onClick={() => setShowReviewForm(false)}>
+                        <div className="modal-content" role="alertdialog" aria-labelledby="review-load-error" onClick={(e) => e.stopPropagation()}>
+                            <h2 id="review-load-error">The review form could not load</h2>
+                            <p>The site was probably just updated, or the connection dropped. Reload the page to try again; nothing has been submitted.</p>
+                            <div className="error-boundary-actions">
+                                <button className="btn-submit" onClick={() => window.location.reload()}>Reload Page</button>
+                                <button className="btn-cancel" onClick={() => setShowReviewForm(false)}>Close</button>
+                            </div>
+                        </div>
+                    </div>
+                }>
+                <Suspense fallback={null}>
                 <ReviewFormModal
                     selectedTeacher={selectedTeacher}
                     reviewComment={reviewComment}
@@ -968,6 +1101,8 @@ const App: React.FC = () => {
                     onSubmit={handleSubmitReview}
                     onClose={() => setShowReviewForm(false)}
                 />
+                </Suspense>
+                </ErrorBoundary>
             )}
             {compareList.length > 0 && !isComparing && (
                 <CompareBar
@@ -979,6 +1114,8 @@ const App: React.FC = () => {
                 />
             )}
             {chatEnabled && (
+                // Optional extra: if its code cannot load, leave it out quietly.
+                <ErrorBoundary fallback={null}>
                 <Suspense fallback={null}>
                     <ChatWidget
                         pageTeacher={selectedTeacher && !isComparing && !showQnA ? { id: selectedTeacher.id, name: selectedTeacher.name } : null}
@@ -986,6 +1123,7 @@ const App: React.FC = () => {
                         raised={compareList.length > 0 && !isComparing}
                     />
                 </Suspense>
+                </ErrorBoundary>
             )}
             <BottomNav
                 items={[

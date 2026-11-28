@@ -8,7 +8,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "node scripts/build-snapshot.mjs && tsc && vite build",
+    "snapshot": "node scripts/build-snapshot.mjs --refresh",
+    "snapshot:reset": "node scripts/build-snapshot.mjs --refresh --allow-shrink",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest"
