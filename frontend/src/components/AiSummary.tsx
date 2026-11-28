@@ -41,7 +41,7 @@ const AiSummary: React.FC<AiSummaryProps> = ({ teacherId, reviewCount }) => {
         return (
             <section className="ai-summary ai-summary-loading" aria-busy="true" aria-label="AI summary loading">
                 <div className="ai-summary-head">
-                    <Icon name="sparkles" size={16} />
+                    <Icon name="message-circle" size={16} />
                     <span>AI summary</span>
                 </div>
                 <div className="ai-summary-skeleton" />
@@ -55,7 +55,7 @@ const AiSummary: React.FC<AiSummaryProps> = ({ teacherId, reviewCount }) => {
     return (
         <section className="ai-summary" aria-label="AI summary of student reviews">
             <div className="ai-summary-head">
-                <span className="ai-summary-icon" aria-hidden="true"><Icon name="sparkles" size={15} /></span>
+                <span className="ai-summary-icon" aria-hidden="true"><Icon name="message-circle" size={15} /></span>
                 <span className="ai-summary-title">AI summary</span>
                 <span className="ai-summary-badge">{summary.review_count} reviews se</span>
             </div>

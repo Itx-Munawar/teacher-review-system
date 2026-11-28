@@ -147,23 +147,21 @@ describe('ChatWidget', () => {
         expect(screen.queryByRole('button', { name: 'Helpful answer' })).toBeNull();
     });
 
-    it('perches the cat on the mobile bottom nav, ducks on scroll and opens the chat on tap', async () => {
+    it('puts the cat inside the mobile "Ask AI" tab instead of floating over the page', async () => {
         const nav = document.createElement('nav');
         nav.className = 'bottom-nav';
-        nav.innerHTML = '<button class="bottom-nav-item" data-key="ai">Ask AI</button>';
+        nav.innerHTML = '<button class="bottom-nav-item" data-key="ai"><span class="bottom-nav-icon"><svg class="line-icon"></svg></span>Ask AI</button>';
         document.body.appendChild(nav);
         try {
-            const { container } = render(<ChatWidget pageTeacher={null} onOpenTeacher={() => {}} />);
-            const perch = await waitFor(() => {
-                const el = container.querySelector('.chat-cat-mobile');
-                expect(el).not.toBeNull();
-                return el as HTMLElement;
-            });
-            fireEvent.scroll(window);
-            expect(perch.className).toContain('is-ducked');
-            fireEvent.click(perch.querySelector('button')!);
-            expect(container.querySelector('.chat-panel')).not.toBeNull();
+            const { container, unmount } = render(<ChatWidget pageTeacher={null} onOpenTeacher={() => {}} />);
+            const tab = nav.querySelector('.bottom-nav-item') as HTMLElement;
+            await waitFor(() => expect(tab.querySelector('.bottom-nav-icon .chat-cat')).not.toBeNull());
+            expect(tab.className).toContain('has-chat-cat');
+            // Nothing cat-shaped floats over the page content any more.
             expect(container.querySelector('.chat-cat-mobile')).toBeNull();
+            unmount();
+            expect(tab.querySelector('.chat-cat')).toBeNull();
+            expect(tab.className).not.toContain('has-chat-cat');
         } finally {
             nav.remove();
         }

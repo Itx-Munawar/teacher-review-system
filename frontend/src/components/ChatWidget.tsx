@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { OPEN_CHAT_EVENT } from '../utils/chatEvents';
 import ChatCat, { type CatMood } from './ChatCat';
 import { sendChatMessage, sendChatFeedback, type ChatTeacherRef } from '../services/api';
@@ -174,21 +175,21 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open]);
 
-    // Phones: the cat sits on the bottom nav, right above the "Ask AI" tab,
-    // so it never covers list buttons. It ducks behind the edge while the
-    // page scrolls and peeks back up once scrolling stops.
-    const [perch, setPerch] = useState<{ left: number; bottom: number } | null>(null);
-    const [ducked, setDucked] = useState(false);
+    // Phones: the cat lives inside the bottom nav as the "Ask AI" tab icon, so
+    // it never sits on top of page content. The hello bubble (once per
+    // session) floats just above that tab.
+    const [perch, setPerch] = useState<{ left: number; bottom: number; icon: Element } | null>(null);
     useEffect(() => {
-        if (open) return undefined;
         let observer: ResizeObserver | null = null;
         const measure = () => {
             const nav = document.querySelector('.bottom-nav');
             const tab = document.querySelector('.bottom-nav-item[data-key="ai"]');
-            if (!nav || !tab || window.getComputedStyle(nav).display === 'none') { setPerch(null); return; }
+            const icon = tab?.querySelector('.bottom-nav-icon');
+            if (!nav || !tab || !icon || window.getComputedStyle(nav).display === 'none') { setPerch(null); return; }
             const n = nav.getBoundingClientRect();
             const t = tab.getBoundingClientRect();
-            setPerch({ left: Math.round(t.left + t.width / 2), bottom: Math.round(window.innerHeight - n.top - 7) });
+            const next = { left: Math.round(t.left + t.width / 2), bottom: Math.round(window.innerHeight - n.top + 8), icon };
+            setPerch((prev) => (prev && prev.left === next.left && prev.bottom === next.bottom && prev.icon === icon ? prev : next));
             if (!observer && typeof ResizeObserver !== 'undefined') {
                 observer = new ResizeObserver(measure);
                 observer.observe(nav);
@@ -201,22 +202,23 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
             window.removeEventListener('resize', measure);
             observer?.disconnect();
         };
-    }, [open]);
+    }, []);
     useEffect(() => {
-        if (!perch) return undefined;
-        let timer: number | undefined;
-        const onScroll = () => {
-            setDucked(true);
-            window.clearTimeout(timer);
-            timer = window.setTimeout(() => setDucked(false), 900);
-        };
+        if (!perch?.icon) return undefined;
+        const tab = perch.icon.closest('.bottom-nav-item');
+        tab?.classList.add('has-chat-cat');
+        return () => tab?.classList.remove('has-chat-cat');
+    }, [perch?.icon]);
+    // Any scroll dismisses the hello bubble.
+    useEffect(() => {
+        if (!perch || !hint) return undefined;
+        const onScroll = () => setHint(false);
         window.addEventListener('scroll', onScroll, { passive: true });
-        return () => { window.removeEventListener('scroll', onScroll); window.clearTimeout(timer); };
-    }, [perch]);
+        return () => window.removeEventListener('scroll', onScroll);
+    }, [perch, hint]);
 
     // The hello bubble never gets in the way: the first scroll or a tap
     // anywhere else dismisses it for good.
-    useEffect(() => { if (ducked) setHint(false); }, [ducked]);
     useEffect(() => {
         if (!hint) return undefined;
         const onDown = (e: PointerEvent) => {
@@ -390,21 +392,13 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
                     <span className="chat-launcher-label">Ask AI</span>
                 </button>
             )}
-            {!open && !raised && perch && (
-                <>
-                    <div className={`chat-cat-mobile${ducked ? ' is-ducked' : ''}`} style={{ left: perch.left, bottom: perch.bottom }}>
-                        <button type="button" className="chat-cat-mobile-btn" onClick={() => setOpen(true)} aria-label="Ask the review assistant">
-                            <ChatCat variant="perch" size={54} />
-                        </button>
-                    </div>
-                    {hint && !ducked && (
-                        <div className="chat-cat-hint-mobile-wrap" style={{ left: perch.left, bottom: perch.bottom + 46 }}>
-                            <button type="button" className="chat-cat-hint chat-cat-hint-mobile" onClick={() => setOpen(true)}>
-                                Meow! Kisi teacher ke baare mein poochna hai?
-                            </button>
-                        </div>
-                    )}
-                </>
+            {perch && createPortal(<ChatCat size={27} mood={open ? catMood : 'idle'} className="chat-cat-tab" />, perch.icon)}
+            {!open && !raised && perch && hint && (
+                <div className="chat-cat-hint-mobile-wrap" style={{ left: perch.left, bottom: perch.bottom }}>
+                    <button type="button" className="chat-cat-hint chat-cat-hint-mobile" onClick={() => setOpen(true)}>
+                        Meow! Kisi teacher ke baare mein poochna hai?
+                    </button>
+                </div>
             )}
             {open && (
                 <section className="chat-panel" role="dialog" aria-modal="false" aria-label="Review assistant">

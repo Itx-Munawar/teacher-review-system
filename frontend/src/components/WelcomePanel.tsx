@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import Icon from './Icon';
-import { HeroBadge, HeroStats, HeroTitle, ProofCluster } from './HomeHero';
+import { HeroStats, HeroTitle, ProofCluster } from './HomeHero';
 import { useHomeStats } from '../hooks/useHomeStats';
 import { openChat } from '../utils/chatEvents';
 import type { Teacher } from '../types';
@@ -19,7 +19,6 @@ const WelcomePanel: React.FC<WelcomePanelProps> = ({ departments, teachers = [],
     const stats = useHomeStats();
     return (
         <div className="welcome-message home-hero">
-            <div className="home-rise" style={{ '--d': 0 } as React.CSSProperties}><HeroBadge /></div>
             <HeroTitle className="welcome-title" />
             <p className="home-sub home-rise" style={{ '--d': 3 } as React.CSSProperties}>
                 Read what students really think before you pick a class, or share what you know to help the next batch.
@@ -27,13 +26,13 @@ const WelcomePanel: React.FC<WelcomePanelProps> = ({ departments, teachers = [],
             <div className="home-actions home-rise" style={{ '--d': 4 } as React.CSSProperties}>
                 {onFindTeacher && (
                     <button type="button" className="home-cta home-cta-primary" onClick={onFindTeacher}>
+                        <Icon name="search" size={16} />
                         Find a teacher
-                        <span className="home-cta-arrow" aria-hidden="true"><Icon name="search" size={15} /></span>
                     </button>
                 )}
                 {chatEnabled && (
                     <button type="button" className="home-cta home-cta-secondary" onClick={openChat}>
-                        <Icon name="sparkles" size={16} />
+                        <Icon name="message-circle" size={16} />
                         Ask AI about a teacher
                     </button>
                 )}

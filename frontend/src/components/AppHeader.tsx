@@ -41,11 +41,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showMobileMenu, setShowMobileMenu
                 {showMobileMenu ? <Icon name="x" size={22} /> : <Icon name="menu" size={22} />}
             </button>
         </div>
-        <p className="header-tagline">Reviews from UMT students, for UMT students.</p>
         <div className={`header-actions${showMobileMenu ? ' header-actions-open' : ''}`}>
-            <button onClick={handleTabAdmin} className="admin-login-btn">
-                <Icon name="lock" size={16} /> Admin login
-            </button>
             <button onClick={handleOpenQnA} className="admin-login-btn">
                 <Icon name="message-square" size={16} /> Q&amp;A
             </button>
@@ -54,6 +50,9 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showMobileMenu, setShowMobileMenu
             </button>
             <button onClick={() => { setShowAboutModal(true); setShowMobileMenu(false); }} className="admin-login-btn">
                 <Icon name="info" size={16} /> About
+            </button>
+            <button onClick={handleTabAdmin} className="admin-login-btn header-admin-link">
+                <Icon name="lock" size={14} /> Admin login
             </button>
         </div>
     </header>

@@ -90,7 +90,6 @@ const QuestionsView: React.FC<QuestionsViewProps> = ({ onOpenTeacher, onBack }) 
                 <button type="button" onClick={onBack} className="back-button">
                     ← Back to teachers
                 </button>
-                <p className="questions-view-eyebrow">UMT · Community Q&amp;A</p>
                 <h1 className="questions-view-title">
                     <Icon name="message-square" size={26} />
                     <span>Questions &amp; answers</span>

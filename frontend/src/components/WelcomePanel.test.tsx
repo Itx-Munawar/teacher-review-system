@@ -66,9 +66,10 @@ describe('WelcomePanel hero', () => {
         window.removeEventListener(OPEN_CHAT_EVENT, opened);
     });
 
-    it('hides Ask AI when chat is off and shows faces only for reviewed teachers with photos', async () => {
+    it('hides Ask AI when chat is off and states the reviewed count as plain text, no photo stack', async () => {
         await render({ teachers: [teacher(1, 9), teacher(2, 7), teacher(3, 5), teacher(4, 0), teacher(5, 8, false)] });
         expect(container.querySelector('.home-cta-secondary')).toBeNull();
-        expect(container.querySelectorAll('.home-proof-face').length).toBe(3);
+        expect(container.querySelectorAll('.home-proof-face').length).toBe(0);
+        expect(container.querySelector('.home-proof')!.textContent).toBe('203 teachers have at least one student review so far.');
     });
 });

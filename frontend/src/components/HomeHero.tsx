@@ -1,5 +1,4 @@
 import React from 'react';
-import Avatar from './Avatar';
 import { useCountUp } from '../hooks/useHomeStats';
 import type { SiteStats } from '../services/api';
 import type { Teacher } from '../types';
@@ -15,12 +14,12 @@ const Words: React.FC<{ text: string; start: number; className?: string }> = ({ 
     </>
 );
 
-/** "Reviews from / UMT students, / for UMT students." with the second line as a muted italic accent. */
+/** "Reviews from / UMT students, / for UMT students." set in one weight and colour. */
 export const HeroTitle: React.FC<{ as?: 'h1' | 'h2'; className?: string }> = ({ as: Tag = 'h2', className = '' }) => (
     <Tag className={`home-title ${className}`.trim()}>
         <span className="home-title-line"><Words text="Reviews from" start={0} /></span>
         <span className="home-title-line"><Words text="UMT students," start={2} /></span>
-        <span className="home-title-line home-title-accent"><Words text="for UMT students." start={4} /></span>
+        <span className="home-title-line"><Words text="for UMT students." start={4} /></span>
     </Tag>
 );
 
@@ -48,37 +47,12 @@ export const HeroStats: React.FC<{ stats: SiteStats | null; fallbackTeachers: nu
     );
 };
 
-/** Overlapping photos of the most-reviewed teachers plus one line of social proof. */
-export const ProofCluster: React.FC<{ teachers: Teacher[]; reviewedTeachers?: number }> = ({ teachers, reviewedTeachers }) => {
-    const faces = teachers
-        .filter((t) => t.image_url && (t.review_count || 0) > 0)
-        .sort((a, b) => (b.review_count || 0) - (a.review_count || 0))
-        .slice(0, 4);
-    if (faces.length < 3) return null;
+/** One plain line with the real count of reviewed teachers. */
+export const ProofCluster: React.FC<{ teachers: Teacher[]; reviewedTeachers?: number }> = ({ reviewedTeachers }) => {
+    if (!reviewedTeachers) return null;
     return (
-        <div className="home-proof">
-            <span className="home-proof-faces" aria-hidden="true">
-                {faces.map((t) => (
-                    <Avatar key={t.id} name={t.name} imageUrl={t.image_url} size={36} className="home-proof-face" alt="" />
-                ))}
-            </span>
-            <span className="home-proof-text">
-                {reviewedTeachers
-                    ? <>Students have reviewed <strong>{reviewedTeachers.toLocaleString('en-US')} teachers</strong> so far</>
-                    : <>Real reviews from UMT students</>}
-            </span>
-        </div>
+        <p className="home-proof">
+            {reviewedTeachers.toLocaleString('en-US')} teachers have at least one student review so far.
+        </p>
     );
 };
-
-const LOGO = `${import.meta.env.BASE_URL}umt-logo.webp`;
-
-export const HeroBadge: React.FC = () => (
-    <p className="home-badge">
-        <span className="home-badge-chip">
-            <img src={LOGO} alt="" width={18} height={18} decoding="async" />
-            UMT Lahore
-        </span>
-        <span className="home-badge-text">Anonymous · Moderated · Free</span>
-    </p>
-);
