@@ -1,0 +1,36 @@
+name: Keep backend awake
+
+# Pings the Render free-tier backend every ~10 min from 06:00 to 23:50 PKT
+# (cron is UTC: */10 1-18 * * *), about 560 instance hours a month, leaving
+# headroom under Render's 750 free hours. /api/ready runs one SELECT 1, so it
+# also keeps the DB connection warm. GitHub schedules are best-effort and can
+# run late; the frontend's instant snapshot list covers those gaps. GitHub
+# disables scheduled workflows after 60 days without repo activity.
+
+on:
+  schedule:
+    - cron: '*/10 1-18 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keep-awake
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /api/ready
+        run: |
+          for attempt in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 70 \
+              -H 'User-Agent: teacher-review-keep-awake' \
+              https://teacher-review-system.onrender.com/api/ready || true)
+            echo "attempt $attempt: HTTP $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 10
+          done
+          echo "::warning::backend did not answer 200 after 3 attempts"
