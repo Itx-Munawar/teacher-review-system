@@ -1,4 +1,6 @@
 // Schema bootstrap: idempotent migrations that run on every start.
+// It must never drop a table that holds live data: on Render's free tier every
+// wake-up from sleep is a fresh boot.
 
 const db = require('../db');
 const state = require('../state');
@@ -6,6 +8,7 @@ const { pruneAuditLogs } = require('../lib/audit');
 const { pruneSearchGaps } = require('../lib/searchGaps');
 const { pruneChatData } = require('../lib/chatUsage');
 const { runReviewFilterSweep, runQaFilterSweep, runSensitiveReviewBackfill, runTeacherTidySweep } = require('./sweeps');
+const { ensureMigrationsTable, runOnce, HELPFUL_RECOUNT_MARKER } = require('./migrations');
 
 // ========== SCHEMA BOOTSTRAP ==========
 // Creates tables that may be added after the initial deployment, so the
@@ -33,6 +36,17 @@ const ensureIndex = async (table, indexName, definition) => {
 
 const runSchemaBootstrap = async () => {
     try {
+        // One-time job markers live here, not in audit_logs: audit rows are
+        // pruned after 90 days, which used to make "one-time" jobs run again.
+        // Standalone: a failure here must not abort the rest of the bootstrap.
+        // state.migrationsReady stays false and every one-time job then
+        // refuses to run (fails closed) until the table exists.
+        try {
+            await ensureMigrationsTable();
+        } catch (migrationsErr) {
+            state.migrationsReady = false;
+            console.error('⚠️ Could not ensure schema_migrations table (one-time jobs skipped):', migrationsErr.message);
+        }
         await db.query(`
             CREATE TABLE IF NOT EXISTS questions (
                 id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -70,9 +84,6 @@ const runSchemaBootstrap = async () => {
                 KEY idx_custom_courses_status (status)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
         `);
-        // Drop the old review_votes table (vote feature removed)
-        await db.query('DROP TABLE IF EXISTS review_votes');
-
         // Add courses column to reviews if it doesn't exist (standalone try-catch)
         try {
             const [coursesCol] = await db.query("SHOW COLUMNS FROM reviews LIKE 'courses'");
@@ -249,6 +260,24 @@ const runSchemaBootstrap = async () => {
                 if (col.length === 0) state.reviewVotesReady = false;
             } catch (_) { state.reviewVotesReady = false; }
         }
+        // Until Nov 2026 every boot ran DROP TABLE review_votes, so the votes
+        // were wiped on each Render wake-up while reviews.helpful_count kept
+        // counting. Re-sync the counter with the votes that actually exist,
+        // exactly once.
+        if (state.reviewVotesReady && state.migrationsReady) {
+            try {
+                await runOnce(HELPFUL_RECOUNT_MARKER, async () => {
+                    const [result] = await db.query(
+                        `UPDATE reviews r
+                            SET r.helpful_count = (SELECT COUNT(*) FROM review_votes v WHERE v.review_id = r.id)`
+                    );
+                    console.log(`🔁 Re-synced helpful_count on ${result.affectedRows} review(s) with review_votes`);
+                    return JSON.stringify({ changed: result.affectedRows });
+                });
+            } catch (recountErr) {
+                console.error('⚠️ Could not re-sync helpful_count:', recountErr.message);
+            }
+        }
 
         // Session revocation switch (see verifyAdmin). Existing admins start at
         // 0, which matches tokens issued before this column existed, so nobody
@@ -334,17 +363,25 @@ const runSchemaBootstrap = async () => {
         schemaBootstrapError = null;
         schemaBootstrapDone = true;
         console.log('✅ Schema bootstrap complete (questions, question_answers, custom_courses, review_replies, votes, summaries, errors, analytics, cleanup)');
-        // Keep the audit trail bounded (and the hashed IPs with it).
-        pruneAuditLogs();
-        pruneSearchGaps();
-        pruneChatData();
-        require('../lib/errorTracker').pruneErrorLogs();
-        require('../lib/analytics').pruneAnalytics();
-        // Schema is up: retroactively filter any pre-existing reviews.
-        runReviewFilterSweep();
-        runQaFilterSweep();
-        runSensitiveReviewBackfill();
-        runTeacherTidySweep();
+        // Schema is up: keep the audit trail bounded (and the hashed IPs with
+        // it) and retroactively filter any pre-existing reviews.
+        // These run in the background; bootstrapDone flips once each has
+        // finished its first attempt (retries after a failure are not
+        // awaited), giving tests and /api/ready a deterministic signal.
+        Promise.allSettled([
+            pruneAuditLogs(),
+            pruneSearchGaps(),
+            pruneChatData(),
+            require('../lib/errorTracker').pruneErrorLogs(),
+            require('../lib/analytics').pruneAnalytics(),
+            runReviewFilterSweep(),
+            runQaFilterSweep(),
+            runSensitiveReviewBackfill(),
+            runTeacherTidySweep()
+        ]).then(() => {
+            state.bootstrapDone = true;
+            console.log('✅ Boot jobs finished');
+        });
     } catch (error) {
         schemaBootstrapError = error.message;
         console.error('❌ Schema bootstrap failed:', error.message);

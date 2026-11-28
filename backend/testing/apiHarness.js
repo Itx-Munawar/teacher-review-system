@@ -26,6 +26,16 @@ const dbConfig = {
     database: process.env.TEST_DB_NAME || 'trs_test'
 };
 
+// DB_* variables for a child process that loads the backend's own db.js.
+const dbEnv = () => ({
+    DB_HOST: dbConfig.host,
+    DB_PORT: String(dbConfig.port),
+    DB_USER: dbConfig.user,
+    DB_PASSWORD: dbConfig.password,
+    DB_NAME: dbConfig.database,
+    DB_SSL: 'false'
+});
+
 const SKIP = process.env.TEST_DB_HOST ? false : 'TEST_DB_HOST not set - API tests need a disposable MySQL database';
 
 const SETUP_KEY = 'test-setup-key-0123456789';
@@ -113,9 +123,26 @@ const startServer = async (extraEnv = {}) => {
         await new Promise((r) => setTimeout(r, 100));
     }
 
+    const baseUrl = `http://127.0.0.1:${port}`;
     return {
-        baseUrl: `http://127.0.0.1:${port}`,
+        baseUrl,
         log: () => log,
+        // The one-time sweeps and prunes run in the background after the
+        // bootstrap; wait for /api/ready to report that they have finished
+        // their first attempt instead of sleeping a fixed time.
+        waitForBootJobs: async (timeoutMs = 20000) => {
+            const until = Date.now() + timeoutMs;
+            for (;;) {
+                try {
+                    const res = await fetch(`${baseUrl}/api/ready`);
+                    const body = await res.json();
+                    if (body.bootstrap === 'done') return;
+                } catch (_) { /* not listening yet */ }
+                if (child.exitCode !== null) throw new Error(`server exited early:\n${log}`);
+                if (Date.now() > until) throw new Error(`boot jobs did not finish in ${timeoutMs}ms:\n${log}`);
+                await new Promise((r) => setTimeout(r, 100));
+            }
+        },
         stop: () => new Promise((resolve) => {
             if (child.exitCode !== null) return resolve();
             child.once('exit', resolve);
@@ -226,6 +253,8 @@ const createAdminAndLogin = async (baseUrl) => {
 
 module.exports = {
     SKIP,
+    BACKEND_DIR,
+    dbEnv,
     SETUP_KEY,
     ADMIN,
     resetDatabase,

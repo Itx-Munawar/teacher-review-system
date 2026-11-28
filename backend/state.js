@@ -23,6 +23,10 @@ module.exports = {
     errorLogsReady: false,
     // site_visits_daily, teacher_views_daily and search_terms_daily exist.
     analyticsReady: false,
+    // schema_migrations table exists (one-time jobs fail closed without it).
+    migrationsReady: false,
+    // schema bootstrap finished and every boot job made its first attempt.
+    bootstrapDone: false,
     // retroactive review filter sweep has run.
     reviewSweepDone: false,
     // retroactive Q&A filter sweep has run.

@@ -21,6 +21,7 @@ const { parseCourseList } = require('../contentFilter');
 const { getTeacherSummary } = require('../lib/summaries');
 const analytics = require('../lib/analytics');
 const { recordError, isIgnored } = require('../lib/errorTracker');
+const { hasAdminSession } = require('../lib/auth');
 
 const router = express.Router();
 
@@ -64,7 +65,10 @@ router.get('/api/teachers', async (req, res) => {
 
         // An admin must never see a cached list from before their last
         // add/approve/delete. Public visitors keep the 60s shared cache.
-        const bypassCache = Boolean(parseCookies(req).admin_token);
+        // Only a cookie that verifies as a live admin session counts: a
+        // forged or expired admin_token must not skip the cache (that was an
+        // uncached two-query path on the database open to anyone).
+        const bypassCache = Boolean(parseCookies(req).admin_token) && await hasAdminSession(req);
         const cacheControl = bypassCache ? 'private, no-store' : 'public, max-age=60';
 
         // Cache key includes course filter so different courses get distinct entries
@@ -756,6 +760,8 @@ router.post('/api/reviews/:id/replies', csrfValidate, replyLimiter, [
 });
 
 // POST/DELETE /api/reviews/:id/helpful - mark (or unmark) a review helpful.
+// TODO: wrap the vote insert/delete and the helpful_count update in one
+// transaction so a failure between them cannot leave the counter drifted.
 const helpfulVote = (add) => async (req, res) => {
     if (!state.reviewVotesReady) return res.status(503).json({ error: 'Voting is temporarily unavailable.' });
     try {

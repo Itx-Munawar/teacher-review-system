@@ -22,7 +22,13 @@ const AUDIT_LOG_RETENTION_DAYS = clampInt(process.env.AUDIT_LOG_RETENTION_DAYS, 
 const pruneAuditLogs = async () => {
     try {
         const cutoff = new Date(Date.now() - AUDIT_LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000);
-        const [result] = await db.query('DELETE FROM audit_logs WHERE created_at < ?', [cutoff]);
+        // Keep the one-time sweep records: the admin stats page shows the
+        // last sweep result, and older databases still use them as markers.
+        const [result] = await db.query(
+            `DELETE FROM audit_logs WHERE created_at < ?
+               AND action NOT IN ('SWEEP_REVIEWS', 'SWEEP_QA', 'FLAG_SENSITIVE_REVIEWS')`,
+            [cutoff]
+        );
         if (result.affectedRows > 0) {
             console.log(`🧹 Pruned ${result.affectedRows} audit log row(s) older than ${AUDIT_LOG_RETENTION_DAYS} days`);
         }

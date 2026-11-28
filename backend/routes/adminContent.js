@@ -10,6 +10,7 @@ const { clampInt } = require('../lib/validation');
 const { verifyAdmin } = require('../lib/auth');
 const { createAuditLog } = require('../lib/audit');
 const { invalidateCache } = require('../lib/cache');
+const { markMigration, REVIEW_SWEEP_MARKER, QA_SWEEP_MARKER } = require('../jobs/migrations');
 const { isUsableTeacherImageUrl, canonicalDepartment, normalizeTeacherName } = require('../lib/content');
 
 const router = express.Router();
@@ -394,8 +395,11 @@ router.post('/api/admin/filter-reviews', verifyAdmin, csrfValidate, async (req, 
         const result = await sweepExistingReviews(db, { dryRun });
         if (!dryRun) {
             if (result.toQueue > 0) invalidateCache('teachers');
-            // An explicit run also satisfies the one-time boot sweep.
-            state.reviewSweepDone = true;
+            // An explicit run also satisfies the one-time boot sweep - but only
+            // once its marker is safely recorded.
+            await markMigration(REVIEW_SWEEP_MARKER, JSON.stringify({ scanned: result.scanned, queued: result.toQueue }))
+                .then(() => { state.reviewSweepDone = true; })
+                .catch((markErr) => console.error('⚠️ Could not record sweep marker:', markErr.message));
             await createAuditLog(
                 req.admin.id,
                 'SWEEP_REVIEWS',
@@ -426,7 +430,9 @@ router.post('/api/admin/filter-qa', verifyAdmin, csrfValidate, async (req, res) 
         const dryRun = String(req.query.dryRun) === 'true' || (req.body && req.body.dryRun === true);
         const result = await sweepExistingQa(db, { dryRun });
         if (!dryRun) {
-            state.qaSweepDone = true;
+            await markMigration(QA_SWEEP_MARKER, JSON.stringify({ questions: result.questions.toQueue, answers: result.answers.toQueue }))
+                .then(() => { state.qaSweepDone = true; })
+                .catch((markErr) => console.error('⚠️ Could not record sweep marker:', markErr.message));
             await createAuditLog(
                 req.admin.id,
                 'SWEEP_QA',

@@ -2,6 +2,7 @@
 
 const express = require('express');
 const db = require('../db');
+const state = require('../state');
 
 const router = express.Router();
 
@@ -19,7 +20,10 @@ router.get('/api/ready', async (req, res) => {
             db.query('SELECT 1'),
             new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500))
         ]);
-        res.json({ status: 'ready', timestamp: new Date().toISOString() });
+        // bootstrap: 'pending' until the schema bootstrap and its first round
+        // of boot jobs (prunes, one-time sweeps) have finished. Informational
+        // only - the status code does not depend on it.
+        res.json({ status: 'ready', bootstrap: state.bootstrapDone ? 'done' : 'pending', timestamp: new Date().toISOString() });
     } catch (error) {
         res.status(503).json({ status: 'unavailable', error: 'Database check failed' });
     }

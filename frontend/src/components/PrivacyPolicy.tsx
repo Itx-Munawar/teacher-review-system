@@ -36,8 +36,23 @@ const PrivacyPolicy: React.FC = () => (
 
         <h2>4. Cookies</h2>
         <p>
-            The Site uses cookies only for admin authentication (a secure HttpOnly session cookie). We do
-            not use tracking or advertising cookies.
+            The Site uses a small number of cookies, and none of them are for tracking or advertising:
+        </p>
+        <ul>
+            <li>
+                A security (CSRF) cookie is set for every visitor. It protects the forms on the Site from
+                forged requests and holds no personal information.
+            </li>
+            <li>
+                If you mark a review as helpful, a random anonymous voter ID cookie is set (for up to one
+                year) so the same browser can only vote once. Only a hashed form of it is stored, and it is
+                not linked to your name or to any review you write.
+            </li>
+            <li>Admins who sign in get a secure HttpOnly session cookie.</li>
+        </ul>
+        <p>
+            Our hosting and network providers (Vercel, Render and Cloudflare) may also log IP addresses
+            at the platform level, as part of running and protecting their services.
         </p>
 
         <h2>5. How We Use Information</h2>
@@ -62,7 +77,7 @@ const PrivacyPolicy: React.FC = () => (
 
         <h2>8. Third-Party Services</h2>
         <p>
-            The Site is hosted using third-party infrastructure providers (such as Vercel and Render).
+            The Site is hosted using third-party infrastructure providers (such as Vercel, Render and Cloudflare).
             These providers process data as necessary to serve the Site and are bound by their own
             privacy policies.
         </p>
