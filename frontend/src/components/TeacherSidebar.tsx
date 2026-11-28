@@ -83,6 +83,7 @@ const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
                 value={searchTerm}
                 onQueryChange={handleSearch}
                 inputRef={searchInputRef}
+                hideSuggestions
                 onSelect={handleAutocompleteSelect}
                 onCompare={handleCompareToggle}
                 isInCompare={(teacher) => compareList.some(t => t.id === teacher.id)}

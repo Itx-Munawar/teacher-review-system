@@ -130,7 +130,18 @@ describe('App — search (regression)', () => {
         expect(screen.getAllByText('Ali Raza').length).toBeGreaterThanOrEqual(1);
     });
 
-    it('clicking a suggestion navigates immediately, before the detail API answers', async () => {
+    it('the sidebar search shows matches only in the list, with no duplicate suggestion dropdown', async () => {
+        renderApp();
+        await waitFor(() => expect(screen.getByText('Umer Usman')).toBeInTheDocument());
+        const input = screen.getByPlaceholderText('Search by teacher or department');
+        fireEvent.focus(input);
+        fireEvent.change(input, { target: { value: 'Ali' } });
+        await waitFor(() => expect(document.querySelector('.teacher-card h3[title="Ali Harris"]')).not.toBeNull(), { timeout: 5000 });
+        await new Promise((r) => setTimeout(r, 900));
+        expect(screen.queryByRole('option', { name: /Ali Harris/ })).toBeNull();
+    });
+
+    it('clicking a matching teacher navigates immediately, before the detail API answers', async () => {
         let resolveDetail!: (value: unknown) => void;
         const detailPending = new Promise((resolve) => { resolveDetail = resolve; });
         vi.mocked(getTeacherDetail).mockReturnValue(detailPending as never);
@@ -142,8 +153,12 @@ describe('App — search (regression)', () => {
         fireEvent.focus(input);
         fireEvent.change(input, { target: { value: 'Ali' } });
 
-        const option = await waitFor(() => screen.getByRole('option', { name: /Ali Harris/ }), { timeout: 5000 });
-        fireEvent.mouseDown(option);
+        const row = await waitFor(() => {
+            const h = document.querySelector('.teacher-card h3[title="Ali Harris"]');
+            if (!h) throw new Error('not yet');
+            return h.closest('.teacher-card') as HTMLElement;
+        }, { timeout: 5000 });
+        fireEvent.click(row);
 
         // Navigation + skeleton happen synchronously on the click, while the
         // detail request is still pending: the click must never look dead.

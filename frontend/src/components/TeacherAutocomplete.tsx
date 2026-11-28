@@ -16,6 +16,9 @@ interface TeacherAutocompleteProps {
     isInCompare?: (teacher: Teacher) => boolean;
     placeholder?: string;
     inputRef?: React.RefObject<HTMLInputElement | null>;
+    /** The sidebar list below already shows the matches, so a second list of
+     *  suggestions on top of it is just a duplicate. Recent searches still show. */
+    hideSuggestions?: boolean;
 }
 
 const TeacherAutocomplete: React.FC<TeacherAutocompleteProps> = ({
@@ -27,7 +30,8 @@ const TeacherAutocomplete: React.FC<TeacherAutocompleteProps> = ({
     // The sidebar input is ~180px of usable width on a small laptop; a long
     // placeholder gets clipped mid-word. Keep it short and unambiguous.
     placeholder = 'Search by teacher or department',
-    inputRef
+    inputRef,
+    hideSuggestions = false
 }) => {
     // The input owns its text while the user types. Updating App state on every
     // keystroke re-rendered the whole page (and pushed a history entry per key
@@ -220,7 +224,7 @@ const TeacherAutocomplete: React.FC<TeacherAutocompleteProps> = ({
             if (showRecent && activeIndex >= 0 && recentSearches[activeIndex]) {
                 e.preventDefault();
                 handleRecentSelect(recentSearches[activeIndex]);
-            } else if (!showRecent && activeIndex >= 0 && suggestions[activeIndex]) {
+            } else if (!showRecent && !hideSuggestions && activeIndex >= 0 && suggestions[activeIndex]) {
                 e.preventDefault();
                 selectTeacher(suggestions[activeIndex]);
             }
@@ -230,7 +234,7 @@ const TeacherAutocomplete: React.FC<TeacherAutocompleteProps> = ({
         }
     };
 
-    const dropdownItems = showRecent ? recentSearches : suggestions;
+    const dropdownItems = showRecent ? recentSearches : (hideSuggestions ? [] : suggestions);
     const showDropdown = open && dropdownItems.length > 0;
 
     return (
