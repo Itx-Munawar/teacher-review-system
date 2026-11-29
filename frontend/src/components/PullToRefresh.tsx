@@ -43,21 +43,34 @@ const PullToRefresh: React.FC<PullToRefreshProps> = ({ onRefresh, children, thre
     useEffect(() => {
         if (!isTouchDevice()) return;
 
+        // Only a touch that starts at the very top of the page can become a
+        // pull. For every other swipe no blocking listener exists, so the
+        // browser scrolls without waiting for JavaScript (a non-passive
+        // touchmove on window would make every scroll wait for the main thread).
+        let moveAttached = false;
+        const attachMove = () => {
+            if (moveAttached) return;
+            moveAttached = true;
+            window.addEventListener('touchmove', onTouchMove, { passive: false });
+        };
+        const detachMove = () => {
+            if (!moveAttached) return;
+            moveAttached = false;
+            window.removeEventListener('touchmove', onTouchMove);
+        };
+
         const onTouchStart = (e: TouchEvent) => {
+            startYRef.current = null;
+            activeRef.current = false;
+            detachMove();
             if (refreshingRef.current) return;
-            if (isInsideScrollable(e.target)) {
-                startYRef.current = null;
-                activeRef.current = false;
-                return;
-            }
-            if (window.scrollY <= 0) {
-                startYRef.current = e.touches[0].clientY;
-                activeRef.current = true;
-                reachedThresholdRef.current = false;
-            } else {
-                startYRef.current = null;
-                activeRef.current = false;
-            }
+            // Cheap check first: most touches happen with the page scrolled down.
+            if (window.scrollY > 0) return;
+            if (isInsideScrollable(e.target)) return;
+            startYRef.current = e.touches[0].clientY;
+            activeRef.current = true;
+            reachedThresholdRef.current = false;
+            attachMove();
         };
 
         const onTouchMove = (e: TouchEvent) => {
@@ -84,6 +97,7 @@ const PullToRefresh: React.FC<PullToRefreshProps> = ({ onRefresh, children, thre
         };
 
         const finish = () => {
+            detachMove();
             if (!activeRef.current) return;
             activeRef.current = false;
             startYRef.current = null;
@@ -111,12 +125,11 @@ const PullToRefresh: React.FC<PullToRefreshProps> = ({ onRefresh, children, thre
         };
 
         window.addEventListener('touchstart', onTouchStart, { passive: true });
-        window.addEventListener('touchmove', onTouchMove, { passive: false });
-        window.addEventListener('touchend', finish);
-        window.addEventListener('touchcancel', finish);
+        window.addEventListener('touchend', finish, { passive: true });
+        window.addEventListener('touchcancel', finish, { passive: true });
         return () => {
+            detachMove();
             window.removeEventListener('touchstart', onTouchStart);
-            window.removeEventListener('touchmove', onTouchMove);
             window.removeEventListener('touchend', finish);
             window.removeEventListener('touchcancel', finish);
         };

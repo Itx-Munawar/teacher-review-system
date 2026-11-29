@@ -11397,8 +11397,9 @@ html body .department-link-chip:hover { border-color: var(--navy); color: var(--
 
 /* One entrance for the whole hero instead of word-by-word choreography */
 html body .home-word { animation: none; }
-html body .home-rise { animation: homeRise 0.4s var(--ease-out) both; animation-delay: 0s; }
-@keyframes homeRise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* Seen on every home visit, so keep it short: 0.2s, small lift */
+html body .home-rise { animation: homeRise 0.2s var(--ease-out) both; animation-delay: 0s; }
+@keyframes homeRise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
 /* ---- teacher page: the one bold block, seal navy ---- */
 html body .teacher-detail .profile-hero {

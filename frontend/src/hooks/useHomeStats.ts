@@ -31,26 +31,3 @@ export const useHomeStats = (): SiteStats | null => {
     }, []);
     return stats;
 };
-
-const prefersReducedMotion = () =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-/** Counts from 0 to `target` with an ease-out curve (instant under reduced motion). */
-export const useCountUp = (target: number, duration = 900): number => {
-    const [value, setValue] = useState(0);
-    useEffect(() => {
-        if (!target) { setValue(0); return undefined; }
-        if (prefersReducedMotion() || typeof requestAnimationFrame !== 'function') { setValue(target); return undefined; }
-        let frame = 0;
-        const start = performance.now();
-        const tick = (now: number) => {
-            const t = Math.min(1, (now - start) / duration);
-            setValue(Math.round(target * (1 - Math.pow(1 - t, 3))));
-            if (t < 1) frame = requestAnimationFrame(tick);
-        };
-        frame = requestAnimationFrame(tick);
-        return () => cancelAnimationFrame(frame);
-    }, [target, duration]);
-    return value;
-};

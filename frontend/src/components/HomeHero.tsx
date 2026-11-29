@@ -1,5 +1,4 @@
 import React from 'react';
-import { useCountUp } from '../hooks/useHomeStats';
 import type { SiteStats } from '../services/api';
 import type { Teacher } from '../types';
 
@@ -23,17 +22,17 @@ export const HeroTitle: React.FC<{ as?: 'h1' | 'h2'; className?: string }> = ({ 
     </Tag>
 );
 
-const Stat: React.FC<{ value: number; label: string }> = ({ value, label }) => {
-    const shown = useCountUp(value);
-    return (
-        <div className="home-stat">
-            <dt className="home-stat-label">{label}</dt>
-            <dd className="home-stat-value">{shown.toLocaleString('en-US')}</dd>
-        </div>
-    );
-};
+// The final number shows straight away: the home page is opened many times a
+// day, so a count-up on every visit is noise (and re-rendered every frame while
+// the page was still loading).
+const Stat: React.FC<{ value: number; label: string }> = ({ value, label }) => (
+    <div className="home-stat">
+        <dt className="home-stat-label">{label}</dt>
+        <dd className="home-stat-value">{value.toLocaleString('en-US')}</dd>
+    </div>
+);
 
-/** Teachers · Reviews · Departments, counting up once the numbers arrive. */
+/** Teachers · Reviews · Departments, shown as soon as the numbers are known. */
 export const HeroStats: React.FC<{ stats: SiteStats | null; fallbackTeachers: number; fallbackDepartments: number }> = ({ stats, fallbackTeachers, fallbackDepartments }) => {
     const teachers = stats?.teachers || fallbackTeachers;
     const departments = stats?.departments || fallbackDepartments;
