@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from './Icon';
 import SearchableDropdown from './SearchableDropdown';
 import ReviewTopicChips from './ReviewTopicChips';
+import { StarRatingInput } from './StarRating';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { getApprovedCustomCourses, suggestCustomCourse } from '../services/api';
 import type { TeacherDetail } from '../types';
@@ -110,6 +111,12 @@ interface ReviewFormModalProps {
     setReviewUserName: (v: string) => void;
     reviewCourses: string[];
     setReviewCourses: (v: string[]) => void;
+    qualityRating: number | null;
+    setQualityRating: (v: number | null) => void;
+    attendanceRating: number | null;
+    setAttendanceRating: (v: number | null) => void;
+    gradingRating: number | null;
+    setGradingRating: (v: number | null) => void;
     reviewError: string;
     submitting: boolean;
     onSubmit: (e: React.FormEvent) => void;
@@ -124,6 +131,12 @@ const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
     setReviewUserName,
     reviewCourses,
     setReviewCourses,
+    qualityRating,
+    setQualityRating,
+    attendanceRating,
+    setAttendanceRating,
+    gradingRating,
+    setGradingRating,
     reviewError,
     submitting,
     onSubmit,
@@ -189,8 +202,12 @@ const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
         return () => document.removeEventListener('keydown', handleEscape);
     }, [onClose, coursePageOpen]);
 
+    // Draft safety: form state lives in App, so closing never loses text;
+    // an accidental overlay tap with a draft in progress does not close.
+    const hasDraft = reviewComment.trim().length > 0 || qualityRating !== null || attendanceRating !== null || gradingRating !== null;
+
     return (
-        <div className="modal-overlay" onClick={onClose} role="presentation">
+        <div className="modal-overlay" onClick={() => { if (!hasDraft) onClose(); }} role="presentation">
             <div
                 ref={trapRef}
                 className="modal-content review-sheet"
@@ -239,21 +256,34 @@ const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
                 ) : (
                 <form className="review-form" onSubmit={onSubmit} aria-labelledby="review-modal-title">
                     <div className="review-form-body">
-                    <p className="review-form-intro">Anonymous by default. Your name is optional.</p>
+                    <p className="review-form-intro">Takes about a minute. Anonymous by default.</p>
                     <p className="review-form-moderation">Every review is read by a moderator before it appears.</p>
-                    <section className="form-section" aria-label="Step 1: your name">
+                    <section className="form-section" aria-label="Step 1: rate this teacher">
                         <div className="form-section-head">
                             <span className="form-section-num">1</span>
-                            <h4 className="form-section-title">Your name</h4>
-                            <span className="form-section-hint">optional</span>
+                            <h4 className="form-section-title">Rate this teacher</h4>
+                            <span className="form-section-hint">optional, but helpful</span>
                         </div>
-                        <input
-                            id="review-user-name"
-                            type="text"
-                            value={reviewUserName}
-                            onChange={(e) => setReviewUserName(e.target.value)}
-                            placeholder="Leave blank to stay anonymous"
-                            autoComplete="name"
+                        <StarRatingInput
+                            label="Teaching quality"
+                            name="quality-rating"
+                            value={qualityRating}
+                            onChange={setQualityRating}
+                            words={['Poor', 'Below average', 'Average', 'Good', 'Excellent']}
+                        />
+                        <StarRatingInput
+                            label="Attendance"
+                            name="attendance-rating"
+                            value={attendanceRating}
+                            onChange={setAttendanceRating}
+                            words={['Very strict', 'Strict', 'Moderate', 'Flexible', 'Very flexible']}
+                        />
+                        <StarRatingInput
+                            label="Grading"
+                            name="grading-rating"
+                            value={gradingRating}
+                            onChange={setGradingRating}
+                            words={['Very harsh', 'Harsh', 'Fair', 'Generous', 'Very generous']}
                         />
                     </section>
 
@@ -300,10 +330,10 @@ const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
                         <textarea
                             ref={commentRef}
                             id="review-comment"
-                            rows={5}
+                            rows={4}
                             value={reviewComment}
                             onChange={(e) => setReviewComment(e.target.value)}
-                            placeholder="Be specific: the course, the workload, how explanations landed."
+                            placeholder="One or two lines is enough: how were the lectures, grading and workload?"
                             required
                             minLength={5}
                             maxLength={1000}
@@ -328,6 +358,21 @@ const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
                             class, not the person. Reviews are student opinions and are not
                             verified by the university.
                         </p>
+                    </section>
+
+                    <section className="form-section" aria-label="Your name (optional)">
+                        <div className="form-section-head">
+                            <h4 className="form-section-title">Your name</h4>
+                            <span className="form-section-hint">optional</span>
+                        </div>
+                        <input
+                            id="review-user-name"
+                            type="text"
+                            value={reviewUserName}
+                            onChange={(e) => setReviewUserName(e.target.value)}
+                            placeholder="Leave blank to stay anonymous"
+                            autoComplete="name"
+                        />
                     </section>
 
                     </div>

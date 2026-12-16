@@ -3,8 +3,8 @@
 //
 // The snapshot lets the home page show the teacher list instantly while the
 // Render backend wakes from sleep (see src/services/teacherSnapshot.ts). It
-// holds only public data: teacher id, name, department, approved review count
-// and photo file name, plus the department list and the headline stats.
+// holds only public data: teacher id, name, department, approved review count,
+// photo file name and star-rating aggregates (avg quality/attendance/grading, count), plus the department list and the headline stats.
 //
 // Runs before every build, but only talks to the API on Vercel (VERCEL=1) or
 // when asked to (`npm run snapshot`, i.e. `--refresh`); CI and local builds
@@ -74,7 +74,15 @@ export const buildSnapshot = async ({ api = DEFAULT_API, fetchImpl = fetch } = {
         for (const t of page.teachers || []) {
             if (typeof t.id !== 'number' || seen.has(t.id)) continue;
             seen.add(t.id);
-            teachers.push([t.id, String(t.name || ''), String(t.department || ''), Number(t.review_count) || 0, compactPhoto(t.image_url)]);
+            // Tuple: [id, name, department, review_count, photo, avg_quality,
+            // rating_count, avg_attendance, avg_grading] -
+            // star fields appended so older
+            // parsers reading the first five entries keep working.
+            teachers.push([t.id, String(t.name || ''), String(t.department || ''), Number(t.review_count) || 0, compactPhoto(t.image_url),
+                typeof t.avg_quality === 'number' ? t.avg_quality : null,
+                Number(t.rating_count) || 0,
+                typeof t.avg_attendance === 'number' ? t.avg_attendance : null,
+                typeof t.avg_grading === 'number' ? t.avg_grading : null]);
         }
     }
     if (teachers.length === 0) throw new Error('API returned no teachers');

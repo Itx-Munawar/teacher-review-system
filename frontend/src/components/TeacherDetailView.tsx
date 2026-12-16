@@ -4,6 +4,7 @@ import Avatar from './Avatar';
 import LazySection from './LazySection';
 import QASection from './QASection';
 import AiSummary from './AiSummary';
+import { StarRating, TeacherRatingLine } from './StarRating';
 import { replyToReview, voteHelpful } from '../services/api';
 import { extractCourses } from '../utils/courses';
 import { SITE_URL } from '../utils/siteUrl';
@@ -223,6 +224,31 @@ const TeacherDetailView: React.FC<TeacherDetailViewProps> = ({
                         <div className="profile-hero-main">
                             <p className="profile-eyebrow">{selectedTeacher.department || 'UMT Faculty'}</p>
                             <h1>{selectedTeacher.name}</h1>
+                            {(selectedTeacher.avg_quality != null || selectedTeacher.avg_attendance != null || selectedTeacher.avg_grading != null) && (
+                                <div className="profile-rating">
+                                    {selectedTeacher.avg_quality != null && (<>
+                                    <StarRating
+                                        value={selectedTeacher.avg_quality}
+                                        size={18}
+                                        label={`Teaching quality ${selectedTeacher.avg_quality.toFixed(1)} out of 5 from ${selectedTeacher.rating_count} ${selectedTeacher.rating_count === 1 ? 'rating' : 'ratings'}`}
+                                    />
+                                    <span className="profile-rating-avg">{selectedTeacher.avg_quality.toFixed(1)}</span>
+                                    <span className="profile-rating-count">
+                                        ({selectedTeacher.rating_count} {selectedTeacher.rating_count === 1 ? 'rating' : 'ratings'})
+                                    </span>
+                                    </>)}
+                                    {selectedTeacher.avg_attendance != null && (
+                                        <span className="profile-rating-pill">
+                                            Attendance {selectedTeacher.avg_attendance.toFixed(1)}/5
+                                        </span>
+                                    )}
+                                    {selectedTeacher.avg_grading != null && (
+                                        <span className="profile-rating-pill">
+                                            Grading {selectedTeacher.avg_grading.toFixed(1)}/5
+                                        </span>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -369,6 +395,22 @@ const TeacherDetailView: React.FC<TeacherDetailViewProps> = ({
                                             </span>
                                         )}
                                     </div>
+                                    {(review.quality_rating != null || review.attendance_rating != null || review.grading_rating != null) && (
+                                        <div className="review-ratings">
+                                            {review.quality_rating != null && (
+                                                <span className="review-rating">
+                                                    <StarRating value={review.quality_rating} size={14} label={`Teaching quality ${review.quality_rating} out of 5`} />
+                                                    <span className="review-rating-text">{review.quality_rating}/5 quality</span>
+                                                </span>
+                                            )}
+                                            {review.attendance_rating != null && (
+                                                <span className="review-rating-meta">Attendance {review.attendance_rating}/5</span>
+                                            )}
+                                            {review.grading_rating != null && (
+                                                <span className="review-rating-meta">Grading {review.grading_rating}/5</span>
+                                            )}
+                                        </div>
+                                    )}
                                     {courses.length > 0 && (
                                         <div className="review-courses">
                                             {courses.map((c, i) => (
@@ -535,10 +577,13 @@ const TeacherDetailView: React.FC<TeacherDetailViewProps> = ({
                                 <span className="related-teacher-text">
                                     <span className="related-teacher-name">{teacher.name}</span>
                                     <span className="related-teacher-dept">{teacher.department}</span>
-                                    <span className={`related-teacher-count${teacher.review_count === 0 ? ' zero' : ''}`}>
-                                        {teacher.review_count > 0
-                                            ? `${teacher.review_count} ${teacher.review_count === 1 ? 'review' : 'reviews'}`
-                                            : 'No reviews yet'}
+                                    <span className="teacher-card-meta">
+                                        <TeacherRatingLine avgQuality={teacher.avg_quality} ratingCount={teacher.rating_count} />
+                                        <span className={`related-teacher-count${teacher.review_count === 0 ? ' zero' : ''}`}>
+                                            {teacher.review_count > 0
+                                                ? `${teacher.review_count} ${teacher.review_count === 1 ? 'review' : 'reviews'}`
+                                                : 'No reviews yet'}
+                                        </span>
                                     </span>
                                 </span>
                                 <Icon name="chevron-left" size={16} className="related-teacher-arrow" />

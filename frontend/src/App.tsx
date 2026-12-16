@@ -116,6 +116,9 @@ const App: React.FC = () => {
     const [reviewComment, setReviewComment] = useState('');
     const [reviewUserName, setReviewUserName] = useState('');
     const [reviewCourses, setReviewCourses] = useState<string[]>([]);
+    const [qualityRating, setQualityRating] = useState<number | null>(null);
+    const [attendanceRating, setAttendanceRating] = useState<number | null>(null);
+    const [gradingRating, setGradingRating] = useState<number | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [reviewError, setReviewError] = useState('');
     const [reviewSuccess, setReviewSuccess] = useState('');
@@ -572,12 +575,15 @@ const App: React.FC = () => {
         setSubmitting(true);
         setReviewError('');
         try {
-            const reviewPayload: { teacher_id: number; comment: string; user_name: string; courses?: string[] } = {
+            const reviewPayload: { teacher_id: number; comment: string; user_name: string; courses?: string[]; quality_rating?: number; attendance_rating?: number; grading_rating?: number } = {
                 teacher_id: selectedTeacher.id,
                 comment: reviewComment.trim(),
                 user_name: reviewUserName.trim() || 'Anonymous',
             };
             if (reviewCourses.length > 0) reviewPayload.courses = reviewCourses;
+            if (qualityRating) reviewPayload.quality_rating = qualityRating;
+            if (attendanceRating) reviewPayload.attendance_rating = attendanceRating;
+            if (gradingRating) reviewPayload.grading_rating = gradingRating;
             const res = await submitReview(reviewPayload);
             const pendingReview = Boolean(res.data?.pending);
             showToast(res.data?.message || 'Review submitted successfully!', pendingReview ? 'info' : 'success');
@@ -586,6 +592,9 @@ const App: React.FC = () => {
             setReviewComment('');
             setReviewUserName('');
             setReviewCourses([]);
+            setQualityRating(null);
+            setAttendanceRating(null);
+            setGradingRating(null);
             setReviewError('');
             setReviewSuccess(pendingReview
                 ? `Thank you. Your review of ${selectedTeacher.name} is with a moderator and will appear once approved.`
@@ -603,7 +612,7 @@ const App: React.FC = () => {
         } finally {
             setSubmitting(false);
         }
-    }, [selectedTeacher, reviewComment, reviewUserName, reviewCourses, loadTeachers, loadAdminData, isAdminLoggedIn, showToast]);
+    }, [selectedTeacher, reviewComment, reviewUserName, reviewCourses, qualityRating, attendanceRating, gradingRating, loadTeachers, loadAdminData, isAdminLoggedIn, showToast]);
 
     const handleTeacherClick = useCallback(async (teacher: Teacher) => {
         searchInputRef.current?.blur();
@@ -628,6 +637,9 @@ const App: React.FC = () => {
             setReviewComment('');
             setReviewUserName('');
             setReviewCourses([]);
+            setQualityRating(null);
+            setAttendanceRating(null);
+            setGradingRating(null);
             setReviewError('');
             setReviewSuccess('');
 
@@ -1114,6 +1126,12 @@ const App: React.FC = () => {
                     setReviewUserName={setReviewUserName}
                     reviewCourses={reviewCourses}
                     setReviewCourses={setReviewCourses}
+                    qualityRating={qualityRating}
+                    setQualityRating={setQualityRating}
+                    attendanceRating={attendanceRating}
+                    setAttendanceRating={setAttendanceRating}
+                    gradingRating={gradingRating}
+                    setGradingRating={setGradingRating}
                     reviewError={reviewError}
                     submitting={submitting}
                     onSubmit={handleSubmitReview}

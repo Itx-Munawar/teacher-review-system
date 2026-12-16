@@ -167,11 +167,14 @@ export const submitAnswer = (questionId: number, answer: string) => {
     return api.post(`/questions/${questionId}/answers`, { answer });
 };
 
-export const submitReview = (data: { 
-    teacher_id: number; 
-    comment: string; 
+export const submitReview = (data: {
+    teacher_id: number;
+    comment: string;
     user_name?: string;
     courses?: string[];
+    quality_rating?: number;
+    attendance_rating?: number;
+    grading_rating?: number;
 }) => {
     const teacherId = Number(data.teacher_id);
     if (isNaN(teacherId) || teacherId <= 0) {
@@ -183,6 +186,9 @@ export const submitReview = (data: {
         user_name: data.user_name || 'Anonymous'
     };
     if (data.courses && data.courses.length > 0) reviewData.courses = data.courses;
+    if (data.quality_rating) reviewData.quality_rating = data.quality_rating;
+    if (data.attendance_rating) reviewData.attendance_rating = data.attendance_rating;
+    if (data.grading_rating) reviewData.grading_rating = data.grading_rating;
     return api.post('/reviews', reviewData);
 };
 

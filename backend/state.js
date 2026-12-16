@@ -9,6 +9,8 @@ module.exports = {
     searchGapsReady: false,
     // reviews.moderation_flag exists.
     reviewModerationColumnReady: false,
+    // reviews quality/attendance/grading rating columns exist.
+    starRatingsReady: false,
     // chat_usage_daily and chat_feedback tables exist.
     chatUsageReady: false,
     // review_replies table exists.

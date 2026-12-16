@@ -6,6 +6,7 @@ const { parseCourseList } = require('../contentFilter');
 const { PUBLIC_SITE_URL } = require('../config');
 const state = require('../state');
 const { withoutForeignScript } = require('../lib/chatKnowledge');
+const { computeAggregates } = require('../lib/ratings');
 
 const router = express.Router();
 
@@ -174,7 +175,7 @@ const savedSummaryLine = async (teacherId) => {
     }
 };
 
-const previewPage = ({ title, description, url, image, imageAlt, card = 'summary' }) => `<!DOCTYPE html>
+const previewPage = ({ title, description, url, image, imageAlt, card = 'summary', jsonLd = null }) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -192,6 +193,7 @@ const previewPage = ({ title, description, url, image, imageAlt, card = 'summary
 <meta name="twitter:title" content="${escapeHtml(title)}">
 <meta name="twitter:description" content="${escapeHtml(description)}">
 <meta name="twitter:image" content="${escapeHtml(image)}">
+${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>` : ''}
 </head>
 <body>
 <h1>${escapeHtml(title)}</h1>
@@ -231,9 +233,12 @@ router.get('/seo/teacher/:id', async (req, res) => {
         if (!rows.length) return sendPreview(res, 404, previewPage(fallback));
         const teacher = rows[0];
         const [reviews] = await db.query(
-            'SELECT courses FROM reviews WHERE teacher_id = ? AND is_approved = 1',
+            state.starRatingsReady
+                ? 'SELECT courses, quality_rating, is_approved FROM reviews WHERE teacher_id = ? AND is_approved = 1'
+                : 'SELECT courses FROM reviews WHERE teacher_id = ? AND is_approved = 1',
             [id]
         );
+        const aggregates = computeAggregates(reviews.map((r) => ({ ...r, is_approved: 1 })));
 
         // Most-mentioned courses, so the preview says what they teach.
         const courseCounts = new Map();
@@ -263,9 +268,26 @@ router.get('/seo/teacher/:id', async (req, res) => {
         // The saved AI summary makes the WhatsApp preview say what students
         // actually think. It is only read here - a preview never spends AI quota.
         const aiLine = count > 0 ? await savedSummaryLine(teacher.id) : '';
+        const ratingLine = aggregates.rating_count >= 1
+            ? ` Rated ${aggregates.avg_quality}/5 by ${aggregates.rating_count} student${aggregates.rating_count === 1 ? '' : 's'}.`
+            : '';
         const description = aiLine
-            ? `AI summary: ${aiLine} | ${summary}${courses}`
-            : `${summary}${courses} See what UMT students say about grading, attendance and teaching.`;
+            ? `AI summary: ${aiLine} | ${summary}${ratingLine}${courses}`
+            : `${summary}${ratingLine}${courses} See what UMT students say about grading, attendance and teaching.`;
+        // schema.org aggregateRating only once at least one approved review
+        // actually carries stars - never invent a rating for search engines.
+        const jsonLd = aggregates.rating_count >= 1 ? {
+            '@context': 'https://schema.org',
+            '@type': 'Person',
+            name,
+            url: `${baseUrl}/teacher/${teacher.id}`,
+            aggregateRating: {
+                '@type': 'AggregateRating',
+                ratingValue: aggregates.avg_quality,
+                ratingCount: aggregates.rating_count,
+                bestRating: 5,
+            },
+        } : null;
 
         sendPreview(res, 200, previewPage({
             title: `${name} - ${department} | UMT Teacher Reviews`,
@@ -273,6 +295,7 @@ router.get('/seo/teacher/:id', async (req, res) => {
             url: `${baseUrl}/teacher/${teacher.id}`,
             image: image || fallback.image,
             imageAlt: image ? `Photo of ${name}` : fallback.imageAlt,
+            jsonLd,
         }));
     } catch (error) {
         console.error('Error building teacher preview:', error);

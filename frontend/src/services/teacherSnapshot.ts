@@ -194,10 +194,11 @@ export const saveStats = (stats: SnapshotStats) => {
 
 // ========== BUILD SNAPSHOT (/teachers-snapshot.json) ==========
 
-// Compact row: [id, name, department, review_count, photo]. A photo starting
-// with "/" or "http" is a full URL; anything else is a file name under
-// PHOTO_PREFIX; an empty string means no photo.
-type CompactRow = [number, string, string, number, string];
+// Compact row: [id, name, department, review_count, photo, avg_quality?,
+// rating_count?, avg_attendance?, avg_grading?]. A photo starting with "/" or "http" is a
+// full URL; anything else is a file name under PHOTO_PREFIX; an empty string
+// means no photo. Star fields were appended later; older snapshots lack them.
+type CompactRow = [number, string, string, number, string, (number | null)?, number?, (number | null)?, (number | null)?];
 
 interface CompactSnapshot {
     v: 1;
@@ -213,8 +214,12 @@ export const decodeSnapshot = (raw: unknown): TeacherSnapshot | null => {
     const teachers: Teacher[] = [];
     for (const row of s.teachers) {
         if (!Array.isArray(row) || typeof row[0] !== 'number' || typeof row[1] !== 'string') continue;
-        const [id, name, department, reviewCount, photo] = row;
+        const [id, name, department, reviewCount, photo, avgQuality, ratingCount, avgAttendance, avgGrading] = row;
         const t: Teacher = { id, name, department: department || '', review_count: Number(reviewCount) || 0 };
+        if (typeof avgQuality === 'number') t.avg_quality = avgQuality;
+        if (typeof avgAttendance === 'number') t.avg_attendance = avgAttendance;
+        if (typeof avgGrading === 'number') t.avg_grading = avgGrading;
+        if (Number(ratingCount) > 0) t.rating_count = Number(ratingCount);
         if (photo) t.image_url = /^(https?:)?\//.test(photo) ? photo : PHOTO_PREFIX + photo;
         teachers.push(t);
     }

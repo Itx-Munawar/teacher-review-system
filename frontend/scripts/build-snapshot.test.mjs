@@ -92,7 +92,7 @@ describe('build-snapshot script', () => {
             return { ok: Boolean(body), status: body ? 200 : 404, json: async () => body };
         });
         const s = await buildSnapshot({ api: 'http://api.test', fetchImpl });
-        expect(s.teachers).toEqual([[1, 'A', 'SST', 2, '1.jpg'], [2, 'B', 'HSM', 0, '']]);
+        expect(s.teachers).toEqual([[1, 'A', 'SST', 2, '1.jpg', null, 0, null, null], [2, 'B', 'HSM', 0, '', null, 0, null, null]]);
         expect(s.stats.teachers).toBe(2);
         expect(s.departments).toHaveLength(2);
     });

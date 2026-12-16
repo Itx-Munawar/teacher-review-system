@@ -5,6 +5,12 @@ export interface Teacher {
     review_count: number;
     created_at?: string;
     image_url?: string;
+    /** Average student star ratings (1-5, 1 decimal); null/absent when unrated. */
+    avg_quality?: number | null;
+    avg_attendance?: number | null;
+    avg_grading?: number | null;
+    /** How many reviews carried a star rating. */
+    rating_count?: number;
 }
 
 export interface Review {
@@ -21,6 +27,10 @@ export interface Review {
     /** "Helpful" votes and whether this browser cast one. */
     helpful_count?: number;
     voted?: boolean;
+    /** Student star ratings (1-5) left with this review; null when not given. */
+    quality_rating?: number | null;
+    attendance_rating?: number | null;
+    grading_rating?: number | null;
 }
 
 export type ReviewSort = 'newest' | 'helpful';

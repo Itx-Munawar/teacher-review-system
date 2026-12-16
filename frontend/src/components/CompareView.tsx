@@ -4,6 +4,7 @@ import SwipeableCards from './SwipeableCards';
 import Avatar from './Avatar';
 import EmptyState from './EmptyState';
 import Icon from './Icon';
+import { StarRating } from './StarRating';
 import { timeAgo } from '../utils/timeAgo';
 import type { Teacher, TeacherDetail } from '../types';
 
@@ -144,6 +145,35 @@ const CompareView: React.FC<CompareViewProps> = ({
                                             <span className="compare-count-label">
                                                 {t.review_count === 1 ? 'review' : 'reviews'}
                                             </span>
+                                        </td>
+                                    ))}
+                                </tr>
+                                <tr>
+                                    <td className="compare-metric-cell">Teaching quality</td>
+                                    {compareDetails.map((t) => (
+                                        <td key={t.id} className="compare-value-cell">
+                                            {(t.rating_count || 0) > 0 && t.avg_quality != null ? (
+                                                <span className="compare-rating">
+                                                    <StarRating value={t.avg_quality} size={15} label={`Teaching quality ${t.avg_quality.toFixed(1)} out of 5 from ${t.rating_count} ratings`} />
+                                                    <span className="compare-rating-text">{t.avg_quality.toFixed(1)} ({t.rating_count})</span>
+                                                </span>
+                                            ) : '—'}
+                                        </td>
+                                    ))}
+                                </tr>
+                                <tr>
+                                    <td className="compare-metric-cell">Attendance</td>
+                                    {compareDetails.map((t) => (
+                                        <td key={t.id} className="compare-value-cell">
+                                            {t.avg_attendance != null ? `${t.avg_attendance.toFixed(1)}/5` : '—'}
+                                        </td>
+                                    ))}
+                                </tr>
+                                <tr>
+                                    <td className="compare-metric-cell">Grading</td>
+                                    {compareDetails.map((t) => (
+                                        <td key={t.id} className="compare-value-cell">
+                                            {t.avg_grading != null ? `${t.avg_grading.toFixed(1)}/5` : '—'}
                                         </td>
                                     ))}
                                 </tr>

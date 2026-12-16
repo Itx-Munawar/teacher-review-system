@@ -22,6 +22,7 @@ const { getTeacherSummary } = require('../lib/summaries');
 const analytics = require('../lib/analytics');
 const { recordError, isIgnored } = require('../lib/errorTracker');
 const { hasAdminSession } = require('../lib/auth');
+const { parseStarRating, aggregateSelect, normalizeAggregates, normalizeReviewRatings } = require('../lib/ratings');
 
 const router = express.Router();
 
@@ -103,7 +104,8 @@ router.get('/api/teachers', async (req, res) => {
 
         const query = `
             SELECT t.*,
-                   (SELECT COUNT(*) FROM reviews r WHERE r.teacher_id = t.id AND r.is_approved = 1) as review_count
+                   (SELECT COUNT(*) FROM reviews r WHERE r.teacher_id = t.id AND r.is_approved = 1) as review_count,
+                   ${aggregateSelect('t', state.starRatingsReady)}
             FROM teachers t
             ${whereClause}
             ORDER BY ${orderBy}
@@ -116,6 +118,7 @@ router.get('/api/teachers', async (req, res) => {
         const [countResult] = await db.query(countQuery, params);
         const total = countResult[0].total;
 
+        teachers.forEach(normalizeAggregates);
         const result = {
             teachers: teachers,
             pagination: {
@@ -208,6 +211,7 @@ router.get('/api/teachers/search', searchLimiter, async (req, res) => {
         const [teachers] = await db.query(`
             SELECT t.*,
                    (SELECT COUNT(*) FROM reviews r WHERE r.teacher_id = t.id AND r.is_approved = 1) as review_count,
+                   ${aggregateSelect('t', state.starRatingsReady)},
                    CASE
                        WHEN t.name = ? THEN 0
                        WHEN t.name LIKE ? THEN 1
@@ -240,6 +244,7 @@ router.get('/api/teachers/search', searchLimiter, async (req, res) => {
             analytics.trackSearch(term, teachers.length);
         }
 
+        teachers.forEach(normalizeAggregates);
         res.set('Cache-Control', 'public, max-age=120');
         res.json(teachers);
     } catch (error) {
@@ -269,9 +274,10 @@ router.get('/api/teachers/:id', async (req, res) => {
 
         // Get teacher
         const [teachers] = await db.query(
-            'SELECT * FROM teachers WHERE id = ?',
+            `SELECT t.*, ${aggregateSelect('t', state.starRatingsReady)} FROM teachers t WHERE t.id = ?`,
             [teacherId]
         );
+        if (teachers.length > 0) normalizeAggregates(teachers[0]);
         if (teachers.length === 0) {
             return res.status(404).json({ error: 'Teacher not found' });
         }
@@ -285,7 +291,7 @@ router.get('/api/teachers/:id', async (req, res) => {
             ? 'r.helpful_count DESC, r.created_at DESC, r.id DESC'
             : 'r.created_at DESC, r.id DESC';
         const [reviews] = await db.query(
-            `SELECT r.id, r.teacher_id, r.comment, r.user_name, r.courses, r.is_approved, r.created_at${state.reviewVotesReady ? ', r.helpful_count' : ''}
+            `SELECT r.id, r.teacher_id, r.comment, r.user_name, r.courses, r.is_approved, r.created_at${state.reviewVotesReady ? ', r.helpful_count' : ''}${state.starRatingsReady ? ', r.quality_rating, r.attendance_rating, r.grading_rating' : ', NULL AS quality_rating, NULL AS attendance_rating, NULL AS grading_rating'}
              FROM reviews r
              WHERE r.teacher_id = ? AND r.is_approved = 1${courseWhere}
              ORDER BY ${orderBy}
@@ -329,6 +335,7 @@ router.get('/api/teachers/:id', async (req, res) => {
 
         // Which of these reviews this browser already marked helpful.
         reviews.forEach((r) => {
+            normalizeReviewRatings(r);
             r.helpful_count = Number(r.helpful_count) || 0;
             r.voted = false;
         });
@@ -395,13 +402,15 @@ router.get('/api/teachers/:id/related', async (req, res) => {
 
         const [related] = await db.query(`
             SELECT t.id, t.name, t.department, t.image_url,
-                   (SELECT COUNT(*) FROM reviews r WHERE r.teacher_id = t.id AND r.is_approved = 1) as review_count
+                   (SELECT COUNT(*) FROM reviews r WHERE r.teacher_id = t.id AND r.is_approved = 1) as review_count,
+                   ${aggregateSelect('t', state.starRatingsReady)}
             FROM teachers t
             WHERE t.department = ? AND t.id != ?
             ORDER BY t.name
             LIMIT 6
         `, [teachers[0].department, teacherId]);
 
+        related.forEach(normalizeAggregates);
         res.set('Cache-Control', 'public, max-age=300');
         res.json(related);
     } catch (error) {
@@ -624,7 +633,14 @@ router.post('/api/reviews', csrfValidate, reviewLimiter, [
         .customSanitizer((value) => String(value || '').trim())
         .isLength({ min: REVIEW_MIN_CHARS, max: 1000 })
         .withMessage(`Review must be between ${REVIEW_MIN_CHARS} and 1000 characters`),
-    body('user_name').optional().isLength({ max: 100 }).withMessage('Name too long')
+    body('user_name').optional().isLength({ max: 100 }).withMessage('Name too long'),
+    // Optional star ratings: absent/null is fine, present must be integer 1-5.
+    body('quality_rating').custom((value) => parseStarRating(value).ok)
+        .withMessage('Quality rating must be between 1 and 5'),
+    body('attendance_rating').custom((value) => parseStarRating(value).ok)
+        .withMessage('Attendance rating must be between 1 and 5'),
+    body('grading_rating').custom((value) => parseStarRating(value).ok)
+        .withMessage('Grading rating must be between 1 and 5')
 ], async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -633,6 +649,9 @@ router.post('/api/reviews', csrfValidate, reviewLimiter, [
 
     try {
         const { teacher_id, comment, user_name, courses } = req.body;
+        const qualityRating = parseStarRating(req.body.quality_rating).value;
+        const attendanceRating = parseStarRating(req.body.attendance_rating).value;
+        const gradingRating = parseStarRating(req.body.grading_rating).value;
         const sanitizedComment = String(comment).trim().slice(0, 1000);
         const normalizedComment = normalizeReviewText(sanitizedComment);
         // Punctuation alone ("!!!!!") passes the length check but says nothing.
@@ -680,6 +699,10 @@ router.post('/api/reviews', csrfValidate, reviewLimiter, [
         if (state.reviewModerationColumnReady) {
             columns.push('moderation_flag');
             values.push(reviewFlag);
+        }
+        if (state.starRatingsReady) {
+            columns.push('quality_rating', 'attendance_rating', 'grading_rating');
+            values.push(qualityRating, attendanceRating, gradingRating);
         }
 
         const [result] = await db.query(

@@ -128,6 +128,24 @@ const runSchemaBootstrap = async () => {
             console.error('⚠️ Could not relax reviews.rating:', ratingErr.message);
         }
 
+        // Star ratings (quality + attendance + grading, 1-5,
+        // NULL = not rated; attendance 5 = flexible, grading 5 = fair). The
+        // legacy `rating` column above stays untouched. Until all columns
+        // exist, state.starRatingsReady stays false and the routes select
+        // NULL aggregates instead of referencing missing columns.
+        try {
+            for (const column of ['quality_rating', 'attendance_rating', 'grading_rating']) {
+                const [col] = await db.query(`SHOW COLUMNS FROM reviews LIKE '${column}'`);
+                if (col.length === 0) {
+                    await db.query(`ALTER TABLE reviews ADD COLUMN ${column} TINYINT NULL DEFAULT NULL AFTER rating`);
+                    console.log(`✅ Added ${column} column to reviews table`);
+                }
+            }
+            state.starRatingsReady = true;
+        } catch (starErr) {
+            console.error('⚠️ Could not ensure star rating columns:', starErr.message);
+        }
+
         // Replies under published reviews (moderated like Q&A answers). No FK
         // on review_id, matching the questions table, so the bootstrap works
         // with either INT type. The retired review_reports table is left alone.

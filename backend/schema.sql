@@ -17,11 +17,17 @@ CREATE TABLE IF NOT EXISTS teachers (
     KEY idx_teachers_department_name (department, name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Reviews written by students (rating kept for legacy data; no longer used by the UI)
+-- Reviews written by students (rating kept for legacy data; no longer used by the UI).
+-- quality/attendance/grading_rating are the star ratings (1-5,
+-- NULL when the student skipped them or the review predates stars).
+-- Attendance 5 = very flexible, grading 5 = very fair.
 CREATE TABLE IF NOT EXISTS reviews (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     teacher_id INT UNSIGNED NOT NULL,
     rating TINYINT UNSIGNED NULL DEFAULT NULL,
+    quality_rating TINYINT NULL DEFAULT NULL,
+    attendance_rating TINYINT NULL DEFAULT NULL,
+    grading_rating TINYINT NULL DEFAULT NULL,
     comment TEXT NOT NULL,
     courses VARCHAR(2000) DEFAULT NULL,
     user_name VARCHAR(100) NOT NULL DEFAULT 'Anonymous',

@@ -253,6 +253,91 @@ describe('public API', { skip: SKIP }, () => {
             assert.deepEqual(statuses.slice(0, 10), Array(10).fill(200));
             assert.equal(statuses[10], 429);
         });
+
+        it('stores optional star ratings and rejects invalid ones', async () => {
+            const ok = await createClient(server.baseUrl).post('/api/reviews', {
+                teacher_id: teacherB,
+                comment: 'Rated review with stars attached here.',
+                quality_rating: 5,
+                attendance_rating: 1,
+                grading_rating: 4
+            });
+            assert.equal(ok.status, 200, ok.text);
+            const [row] = await dbQuery(
+                'SELECT quality_rating, attendance_rating, grading_rating, is_approved FROM reviews WHERE id = ?',
+                [ok.body.review_id]
+            );
+            assert.deepEqual(
+                { q: row.quality_rating, att: row.attendance_rating, g: row.grading_rating, a: row.is_approved },
+                { q: 5, att: 1, g: 4, a: 0 }
+            );
+            for (const bad of [0, 6, 3.5, 'five', true]) {
+                const res = await createClient(server.baseUrl).post('/api/reviews', {
+                    teacher_id: teacherB,
+                    comment: 'Review with an invalid star rating.',
+                    attendance_rating: bad
+                });
+                assert.equal(res.status, 400, `attendance_rating=${String(bad)}`);
+                assert.equal(res.body.code, 'VALIDATION_ERROR');
+            }
+        });
+
+        it('aggregates stars from approved reviews only, everywhere teachers appear', async () => {
+            await dbQuery(
+                `INSERT INTO reviews (teacher_id, comment, is_approved, quality_rating, attendance_rating, grading_rating)
+                 VALUES (?, 'Approved rated review one.', 1, 5, 1, 5),
+                        (?, 'Approved rated review two.', 1, 4, 2, 3),
+                        (?, 'Pending rated review must not count.', 0, 1, 5, 1),
+                        (?, 'Approved unrated review.', 1, NULL, NULL, NULL)`,
+                [teacherB, teacherB, teacherB, teacherB]
+            );
+            const client = createClient(server.baseUrl);
+            const detail = await client.get(`/api/teachers/${teacherB}`);
+            assert.equal(detail.body.teacher.avg_quality, 4.5);
+            assert.equal(detail.body.teacher.avg_attendance, 1.5);
+            assert.equal(detail.body.teacher.avg_grading, 4);
+            assert.equal(detail.body.teacher.rating_count, 2);
+            const rated = detail.body.reviews.find((r) => r.comment === 'Approved rated review one.');
+            assert.equal(rated.quality_rating, 5);
+            assert.equal(rated.attendance_rating, 1);
+            assert.equal(rated.grading_rating, 5);
+            const unrated = detail.body.reviews.find((r) => r.comment === 'Approved unrated review.');
+            assert.equal(unrated.quality_rating, null);
+            assert.equal(unrated.attendance_rating, null);
+            assert.equal(unrated.grading_rating, null);
+
+            const list = await client.get('/api/teachers?limit=50');
+            const bilal = list.body.teachers.find((t) => t.id === teacherB);
+            assert.equal(bilal.avg_quality, 4.5);
+            assert.equal(bilal.avg_attendance, 1.5);
+            assert.equal(bilal.avg_grading, 4);
+            assert.equal(bilal.rating_count, 2);
+            const ayesha = list.body.teachers.find((t) => t.id === teacherA);
+            assert.equal(ayesha.avg_quality, null);
+            assert.equal(ayesha.avg_attendance, null);
+            assert.equal(ayesha.avg_grading, null);
+            assert.equal(ayesha.rating_count, 0);
+
+            const search = await client.get('/api/teachers/search?q=bilal');
+            assert.equal(search.body[0].avg_quality, 4.5);
+            assert.equal(search.body[0].avg_attendance, 1.5);
+            assert.equal(search.body[0].avg_grading, 4);
+
+            const related = await client.get(`/api/teachers/${teacherA}/related`);
+            const ali = related.body.find((t) => t.name === 'Muhammad Ali');
+            assert.equal(ali.avg_quality, null);
+            assert.equal(ali.avg_attendance, null);
+            assert.equal(ali.avg_grading, null);
+            assert.equal(ali.rating_count, 0);
+
+            const seo = await client.get(`/seo/teacher/${teacherB}`);
+            assert.match(seo.text, /aggregateRating/);
+            assert.match(seo.text, /"ratingValue":4\.5/);
+            assert.match(seo.text, /"ratingCount":2/);
+            assert.match(seo.text, /Rated 4\.5\/5 by 2 students/);
+            const seoUnrated = await client.get(`/seo/teacher/${teacherA}`);
+            assert.ok(!seoUnrated.text.includes('aggregateRating'));
+        });
     });
 
     describe('review replies', () => {

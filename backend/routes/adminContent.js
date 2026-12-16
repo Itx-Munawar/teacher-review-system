@@ -12,6 +12,7 @@ const { createAuditLog } = require('../lib/audit');
 const { invalidateCache } = require('../lib/cache');
 const { invalidateKnowledge } = require('../lib/chatKnowledge');
 const { deleteTeacherSummary } = require('../lib/summaries');
+const { parseStarRating, normalizeReviewRatings } = require('../lib/ratings');
 
 // Any moderation write that changes what the AI may quote: drop the chat
 // knowledge snapshot (rebuilt on next question; the answer cache key is a
@@ -141,6 +142,7 @@ router.get('/api/admin/teachers/:id', verifyAdmin, async (req, res) => {
             [teacherId]
         );
 
+        reviews.forEach(normalizeReviewRatings);
         const approved = reviews.filter(r => r.is_approved === 1).length;
         const pending = reviews.filter(r => r.is_approved === 0).length;
 
@@ -311,6 +313,7 @@ router.get('/api/admin/reviews', verifyAdmin, async (req, res) => {
             ? await db.query('SELECT COUNT(*) as total FROM reviews WHERE is_approved = 0')
             : await db.query('SELECT COUNT(*) as total FROM reviews');
         const total = countResult[0].total;
+        reviews.forEach(normalizeReviewRatings);
 
         res.json({
             reviews: reviews,
@@ -359,7 +362,14 @@ router.delete('/api/admin/reviews/:id', verifyAdmin, csrfValidate, async (req, r
 router.put('/api/admin/reviews/:id', verifyAdmin, csrfValidate, [
     body('comment').optional().isLength({ min: 3, max: 1000 }).withMessage('Comment must be 3-1000 characters'),
     body('user_name').optional().isLength({ max: 100 }).withMessage('Name too long'),
-    body('is_approved').optional().isBoolean().withMessage('is_approved must be a boolean')
+    body('is_approved').optional().isBoolean().withMessage('is_approved must be a boolean'),
+    // Star ratings: absent = leave as-is, null = clear, integer 1-5 = set.
+    body('quality_rating').custom((value) => parseStarRating(value).ok)
+        .withMessage('Quality rating must be between 1 and 5'),
+    body('attendance_rating').custom((value) => parseStarRating(value).ok)
+        .withMessage('Attendance rating must be between 1 and 5'),
+    body('grading_rating').custom((value) => parseStarRating(value).ok)
+        .withMessage('Grading rating must be between 1 and 5')
 ], async (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) return res.status(400).json({ error: errors.array()[0].msg });
@@ -390,6 +400,15 @@ router.put('/api/admin/reviews/:id', verifyAdmin, csrfValidate, [
             // boolean stringification.
             updateVals.push(is_approved ? 1 : 0);
         }
+        const starEdits = ['quality_rating', 'attendance_rating', 'grading_rating']
+            .filter((field) => req.body[field] !== undefined);
+        if (starEdits.length > 0 && !state.starRatingsReady) {
+            return res.status(503).json({ error: 'Star ratings are not available yet. Please try again shortly.' });
+        }
+        for (const field of starEdits) {
+            updates.push(`${field} = ?`);
+            updateVals.push(parseStarRating(req.body[field]).value);
+        }
 
         if (updates.length === 0) {
             return res.status(400).json({ error: 'No fields to update' });
@@ -399,7 +418,11 @@ router.put('/api/admin/reviews/:id', verifyAdmin, csrfValidate, [
         await createAuditLog(req.admin.id, is_approved !== undefined ? is_approved ? 'APPROVE_REVIEW' : 'REJECT_REVIEW' : 'EDIT_REVIEW', `Review ID: ${reviewId} ${is_approved !== undefined ? is_approved ? 'approved' : 'rejected' : 'edited'}`, req.ip);
         // Approval changes review_count on the public list; drop the cached copy.
         invalidateCache('teachers');
-        invalidateTeacherAi([existing[0].teacher_id]);
+        // Star ratings are not part of the AI summary signature or chat
+        // knowledge, so a rating-only edit must not force regeneration.
+        if (sanitizedComment !== undefined || sanitizedName !== undefined || is_approved !== undefined) {
+            invalidateTeacherAi([existing[0].teacher_id]);
+        }
         res.json({ success: true, message: is_approved !== undefined ? (is_approved ? 'Review approved' : 'Review rejected') : 'Review updated successfully' });
     } catch (error) {
         console.error('Error editing review:', error);

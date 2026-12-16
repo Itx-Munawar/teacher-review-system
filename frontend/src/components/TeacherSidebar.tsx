@@ -2,6 +2,7 @@ import React from 'react';
 import TiltCard from './TiltCard';
 import TeacherAutocomplete from './TeacherAutocomplete';
 import Avatar from './Avatar';
+import { TeacherRatingLine } from './StarRating';
 import { TeacherCardSkeleton } from './Skeleton';
 import type { Teacher } from '../types';
 
@@ -175,8 +176,11 @@ const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
                                 <div className="teacher-card-info">
                                     <h3 title={teacher.name}>{teacher.name}</h3>
                                     <p className="department" title={teacher.department}>{teacher.department}</p>
-                                    <span className={`reviews-count${teacher.review_count === 0 ? ' reviews-count-zero' : ''}`}>
-                                        {teacher.review_count} {teacher.review_count === 1 ? 'review' : 'reviews'}
+                                    <span className="teacher-card-meta">
+                                        <TeacherRatingLine avgQuality={teacher.avg_quality} ratingCount={teacher.rating_count} />
+                                        <span className={`reviews-count${teacher.review_count === 0 ? ' reviews-count-zero' : ''}`}>
+                                            {teacher.review_count} {teacher.review_count === 1 ? 'review' : 'reviews'}
+                                        </span>
                                     </span>
                                 </div>
                                 <button

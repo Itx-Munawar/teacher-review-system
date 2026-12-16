@@ -211,6 +211,30 @@ describe('admin API', { skip: SKIP }, () => {
             assert.equal(logs.status, 200);
         });
 
+        it('sets, clears and validates star ratings on edit', async () => {
+            const set = await admin.put(`/api/admin/reviews/${reviewId}`, { quality_rating: 4, attendance_rating: 2, grading_rating: 5 });
+            assert.equal(set.status, 200, set.text);
+            let [row] = await dbQuery('SELECT quality_rating, attendance_rating, grading_rating FROM reviews WHERE id = ?', [reviewId]);
+            assert.deepEqual(
+                { q: row.quality_rating, att: row.attendance_rating, g: row.grading_rating },
+                { q: 4, att: 2, g: 5 }
+            );
+            const list = await admin.get('/api/admin/reviews');
+            const listed = (list.body.reviews || []).find((r) => r.id === reviewId);
+            assert.equal(listed.quality_rating, 4);
+            assert.equal(listed.attendance_rating, 2);
+            assert.equal(listed.grading_rating, 5);
+            const bad = await admin.put(`/api/admin/reviews/${reviewId}`, { grading_rating: 9 });
+            assert.equal(bad.status, 400);
+            const clear = await admin.put(`/api/admin/reviews/${reviewId}`, { quality_rating: null, attendance_rating: null, grading_rating: null });
+            assert.equal(clear.status, 200, clear.text);
+            [row] = await dbQuery('SELECT quality_rating, attendance_rating, grading_rating FROM reviews WHERE id = ?', [reviewId]);
+            assert.deepEqual(
+                { q: row.quality_rating, att: row.attendance_rating, g: row.grading_rating },
+                { q: null, att: null, g: null }
+            );
+        });
+
         it('edits and then deletes a review', async () => {
             const edit = await admin.put(`/api/admin/reviews/${reviewId}`, { comment: 'Edited by a moderator for clarity.' });
             assert.equal(edit.status, 200);
