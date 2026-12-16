@@ -74,8 +74,15 @@ const callModel = async (model, payload, timeoutMs = TIMEOUT_MS) => {
  * @param {{ system: string, contents: Array<{role:'user'|'model', parts:[{text:string}]}>, maxOutputTokens?: number }} req
  * @returns {Promise<{ text: string, model: string }>}
  */
-const generate = async ({ system, contents, maxOutputTokens = 2048, temperature = 0.4, responseMimeType }) => {
+const generate = async ({ system, contents, maxOutputTokens = 2048, temperature = 0.4, responseMimeType, budgetKind = 'chat' }) => {
     if (!isConfigured()) throw new GeminiError('Gemini API key is not configured', { kind: 'config' });
+    // Global daily budget (DB-backed, shared by chat + summaries). Counted
+    // once per generate() call, so translations count too. Lazy require:
+    // aiBudget pulls in the database layer.
+    const { takeAiCall } = require('./aiBudget');
+    if (!(await takeAiCall(budgetKind))) {
+        throw new GeminiError('Daily AI budget exhausted', { status: 429, kind: 'budget' });
+    }
     const payload = {
         systemInstruction: { parts: [{ text: system }] },
         contents,

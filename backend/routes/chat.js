@@ -298,7 +298,10 @@ router.post('/api/chat', (req, res, next) => {
     } catch (err) {
         if (err instanceof gemini.GeminiError) {
             logJson('warn', 'chat_failed', { kind: err.kind, status: err.status, message: err.message, ms: Date.now() - started });
-            chatUsage.recordUsage(usageEntries(err.kind === 'busy' || err.kind === 'blocked' ? err.kind : 'error', selectionForUsage, languageForUsage));
+            chatUsage.recordUsage(usageEntries(['busy', 'blocked', 'budget'].includes(err.kind) ? err.kind : 'error', selectionForUsage, languageForUsage));
+            if (err.kind === 'budget') {
+                return res.status(429).json({ error: 'The assistant has reached today\'s usage limit. Please try again tomorrow.', code: 'budget' });
+            }
             if (err.kind === 'busy') {
                 return res.status(503).json({ error: 'The assistant is busy right now (free usage limit). Please try again in a minute.', code: 'busy' });
             }

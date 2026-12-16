@@ -104,6 +104,16 @@ const clientErrorLimiter = rateLimit({
     message: { error: 'Too many error reports' }
 });
 
+// AI summary: a page view asks once, but the endpoint is unauthenticated and
+// a cache miss spends AI quota, so enumeration across teachers is capped.
+// Generous for real browsing (30 teachers / 15 min per visitor).
+const summaryLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    coarse: 10,
+    message: { error: 'Too many summary requests. Please try again later.' }
+});
+
 module.exports = {
     rateLimit,
     reviewLimiter,
@@ -116,5 +126,6 @@ module.exports = {
     trackLimiter,
     clientErrorLimiter,
     setupLimiter,
-    resetUseLimiter
+    resetUseLimiter,
+    summaryLimiter
 };

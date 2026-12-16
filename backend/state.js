@@ -19,6 +19,8 @@ module.exports = {
     chatCacheReady: false,
     // teacher_summaries table exists.
     teacherSummariesReady: false,
+    // ai_usage_daily table exists (global daily AI budget is enforced).
+    aiBudgetReady: false,
     // error_logs table exists.
     errorLogsReady: false,
     // site_visits_daily, teacher_views_daily and search_terms_daily exist.

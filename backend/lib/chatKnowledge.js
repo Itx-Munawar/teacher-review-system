@@ -5,6 +5,7 @@
 // Only public data is used (approved reviews, approved questions/answers).
 // Reviewer names are never included.
 
+const crypto = require('crypto');
 const { parseCourseList } = require('../contentFilter');
 
 const KNOWLEDGE_TTL_MS = 5 * 60 * 1000;
@@ -157,14 +158,15 @@ const buildKnowledge = (teacherRows, reviewRows, qaRows) => {
         courseIndex,
         deptIndex,
         totalReviews: reviewRows.length,
-        // Changes whenever an approved review or answer is added or removed;
-        // part of the chat answer cache key so new reviews are never hidden.
-        version: [
-            reviewRows.length,
-            reviewRows.reduce((m, r) => Math.max(m, Number(r.id) || 0), 0),
-            qaRows.length,
-            qaRows.reduce((m, r) => Math.max(m, Number(r.answer_id) || 0), 0)
-        ].join('.'),
+        // Content hash of every approved review and Q&A row: changes when
+        // one is added, edited, unapproved or removed (the old count/max-id
+        // version missed edits). Part of the chat answer cache key, so a
+        // saved answer can never quote a review that no longer exists.
+        version: crypto.createHash('sha1')
+            .update(reviewRows.map((r) => `r${r.id}\u0000${r.teacher_id}\u0000${r.comment || ''}\u0000${r.courses || ''}`).join('\u0001'))
+            .update('\u0002')
+            .update(qaRows.map((r) => `q${r.question_id}\u0000${r.teacher_id}\u0000${r.question || ''}\u0000${r.answer_id}\u0000${r.answer || ''}`).join('\u0001'))
+            .digest('hex'),
         reviewedTeachers: teachers.filter((t) => t.reviews.length > 0).length
     };
 };

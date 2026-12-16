@@ -10,6 +10,22 @@ const { clampInt } = require('../lib/validation');
 const { verifyAdmin } = require('../lib/auth');
 const { createAuditLog } = require('../lib/audit');
 const { invalidateCache } = require('../lib/cache');
+const { invalidateKnowledge } = require('../lib/chatKnowledge');
+const { deleteTeacherSummary } = require('../lib/summaries');
+
+// Any moderation write that changes what the AI may quote: drop the chat
+// knowledge snapshot (rebuilt on next question; the answer cache key is a
+// content hash, so saved answers quoting removed text are orphaned) and
+// delete the affected teachers' saved summaries so a stale one is never
+// served while regeneration waits on quota. Fire-and-forget: a failed
+// cleanup must not fail the moderation action itself.
+const invalidateTeacherAi = (teacherIds) => {
+    invalidateKnowledge();
+    const ids = [...new Set((teacherIds || []).map(Number).filter((id) => Number.isInteger(id) && id > 0))];
+    ids.forEach((id) => {
+        deleteTeacherSummary(id).catch((err) => console.error('Could not delete teacher summary:', err.message));
+    });
+};
 const { markMigration, REVIEW_SWEEP_MARKER, QA_SWEEP_MARKER } = require('../jobs/migrations');
 const { isUsableTeacherImageUrl, canonicalDepartment, normalizeTeacherName } = require('../lib/content');
 
@@ -32,6 +48,7 @@ router.post('/api/admin/teachers', verifyAdmin, csrfValidate, [
         const [result] = await db.query('INSERT INTO teachers (name, department, image_url) VALUES (?, ?, ?)', [sanitizedName, sanitizedDept, sanitizedImageUrl]);
         await createAuditLog(req.admin.id, 'ADD_TEACHER', `Added teacher: ${sanitizedName}`, req.ip);
         invalidateCache('teachers');
+        invalidateTeacherAi([]);
         res.json({ success: true, id: result.insertId, message: 'Teacher added successfully' });
     } catch (error) {
         console.error('Error adding teacher:', error);
@@ -88,6 +105,7 @@ router.delete('/api/admin/teachers/:id', verifyAdmin, csrfValidate, async (req, 
 
         await createAuditLog(req.admin.id, 'DELETE_TEACHER', `Deleted teacher: ${teachers[0].name || teacherId}`, req.ip);
         invalidateCache('teachers');
+        invalidateTeacherAi([teacherId]);
         res.json({ success: true, message: 'Teacher deleted successfully' });
     } catch (error) {
         if (connection) {
@@ -186,6 +204,7 @@ router.put('/api/admin/teachers/:id', verifyAdmin, csrfValidate, [
         await createAuditLog(req.admin.id, 'UPDATE_TEACHER', `Updated teacher: ${sanitizedName} (ID: ${teacherId})`, req.ip);
 
         invalidateCache('teachers');
+        invalidateTeacherAi([teacherId]);
         res.json({
             success: true,
             message: 'Teacher updated successfully'
@@ -320,11 +339,13 @@ router.delete('/api/admin/reviews/:id', verifyAdmin, csrfValidate, async (req, r
         if (state.reviewVotesReady) {
             await db.query('DELETE FROM review_votes WHERE review_id = ?', [reviewId]);
         }
+        const [owners] = await db.query('SELECT teacher_id FROM reviews WHERE id = ?', [reviewId]);
         const [result] = await db.query('DELETE FROM reviews WHERE id = ?', [reviewId]);
         if (result.affectedRows === 0) return res.status(404).json({ error: 'Review not found' });
         await createAuditLog(req.admin.id, 'DELETE_REVIEW', `Deleted review ID: ${reviewId}`, req.ip);
         // Without this the public review_count stays cached for up to 60s.
         invalidateCache('teachers');
+        invalidateTeacherAi(owners.map((r) => r.teacher_id));
         res.json({ success: true, message: 'Review deleted successfully' });
     } catch (error) {
         console.error('Error deleting review:', error);
@@ -349,7 +370,7 @@ router.put('/api/admin/reviews/:id', verifyAdmin, csrfValidate, [
         const sanitizedName = user_name ? user_name.trim().slice(0, 100) : undefined;
 
         // Check if review exists
-        const [existing] = await db.query('SELECT id FROM reviews WHERE id = ?', [reviewId]);
+        const [existing] = await db.query('SELECT id, teacher_id FROM reviews WHERE id = ?', [reviewId]);
         if (existing.length === 0) return res.status(404).json({ error: 'Review not found' });
 
         // Build the update query dynamically
@@ -378,6 +399,7 @@ router.put('/api/admin/reviews/:id', verifyAdmin, csrfValidate, [
         await createAuditLog(req.admin.id, is_approved !== undefined ? is_approved ? 'APPROVE_REVIEW' : 'REJECT_REVIEW' : 'EDIT_REVIEW', `Review ID: ${reviewId} ${is_approved !== undefined ? is_approved ? 'approved' : 'rejected' : 'edited'}`, req.ip);
         // Approval changes review_count on the public list; drop the cached copy.
         invalidateCache('teachers');
+        invalidateTeacherAi([existing[0].teacher_id]);
         res.json({ success: true, message: is_approved !== undefined ? (is_approved ? 'Review approved' : 'Review rejected') : 'Review updated successfully' });
     } catch (error) {
         console.error('Error editing review:', error);
@@ -394,7 +416,16 @@ router.post('/api/admin/filter-reviews', verifyAdmin, csrfValidate, async (req, 
         const dryRun = String(req.query.dryRun) === 'true' || (req.body && req.body.dryRun === true);
         const result = await sweepExistingReviews(db, { dryRun });
         if (!dryRun) {
-            if (result.toQueue > 0) invalidateCache('teachers');
+            if (result.toQueue > 0) {
+                invalidateCache('teachers');
+                // Queued reviews leave the AI corpus; their teachers are not
+                // reported, so every saved summary is dropped (regenerated
+                // on demand within the AI budget).
+                invalidateKnowledge();
+                if (state.teacherSummariesReady) {
+                    await db.query('DELETE FROM teacher_summaries').catch((err) => console.error('Could not clear summaries after sweep:', err.message));
+                }
+            }
             // An explicit run also satisfies the one-time boot sweep - but only
             // once its marker is safely recorded.
             await markMigration(REVIEW_SWEEP_MARKER, JSON.stringify({ scanned: result.scanned, queued: result.toQueue }))
@@ -430,6 +461,7 @@ router.post('/api/admin/filter-qa', verifyAdmin, csrfValidate, async (req, res) 
         const dryRun = String(req.query.dryRun) === 'true' || (req.body && req.body.dryRun === true);
         const result = await sweepExistingQa(db, { dryRun });
         if (!dryRun) {
+            if (result.questions.toQueue > 0 || result.answers.toQueue > 0) invalidateKnowledge();
             await markMigration(QA_SWEEP_MARKER, JSON.stringify({ questions: result.questions.toQueue, answers: result.answers.toQueue }))
                 .then(() => { state.qaSweepDone = true; })
                 .catch((markErr) => console.error('⚠️ Could not record sweep marker:', markErr.message));
@@ -506,10 +538,12 @@ router.get('/api/admin/questions', verifyAdmin, async (req, res) => {
 router.delete('/api/admin/questions/:id', verifyAdmin, csrfValidate, async (req, res) => {
     try {
         const questionId = req.params.id;
+        const [owners] = await db.query('SELECT teacher_id FROM questions WHERE id = ?', [questionId]);
         await db.query('DELETE FROM question_answers WHERE question_id = ?', [questionId]);
         const [result] = await db.query('DELETE FROM questions WHERE id = ?', [questionId]);
         if (result.affectedRows === 0) return res.status(404).json({ error: 'Question not found' });
         await createAuditLog(req.admin.id, 'DELETE_QUESTION', `Deleted question ID: ${questionId}`, req.ip);
+        invalidateTeacherAi(owners.map((r) => r.teacher_id));
         res.json({ success: true, message: 'Question deleted successfully' });
     } catch (error) {
         console.error('Error deleting question:', error);
@@ -529,7 +563,7 @@ router.put('/api/admin/questions/:id', verifyAdmin, csrfValidate, [
         const { question, is_approved } = req.body;
         const sanitizedQuestion = question !== undefined ? String(question).trim().slice(0, 1000) : undefined;
 
-        const [existing] = await db.query('SELECT id FROM questions WHERE id = ?', [questionId]);
+        const [existing] = await db.query('SELECT id, teacher_id FROM questions WHERE id = ?', [questionId]);
         if (existing.length === 0) return res.status(404).json({ error: 'Question not found' });
 
         const updates = [];
@@ -547,6 +581,7 @@ router.put('/api/admin/questions/:id', verifyAdmin, csrfValidate, [
         await db.query(`UPDATE questions SET ${updates.join(', ')} WHERE id = ?`, [...updateVals, questionId]);
         const action = is_approved === undefined ? 'EDIT_QUESTION' : (is_approved ? 'APPROVE_QUESTION' : 'REJECT_QUESTION');
         await createAuditLog(req.admin.id, action, `Question ID: ${questionId}`, req.ip);
+        invalidateTeacherAi([existing[0].teacher_id]);
         res.json({
             success: true,
             message: is_approved === undefined ? 'Question updated' : (is_approved ? 'Question approved' : 'Question rejected')
@@ -569,7 +604,7 @@ router.put('/api/admin/answers/:id', verifyAdmin, csrfValidate, [
         const { answer, is_approved } = req.body;
         const sanitizedAnswer = answer !== undefined ? String(answer).trim().slice(0, 1000) : undefined;
 
-        const [existing] = await db.query('SELECT id FROM question_answers WHERE id = ?', [answerId]);
+        const [existing] = await db.query('SELECT a.id, q.teacher_id FROM question_answers a JOIN questions q ON q.id = a.question_id WHERE a.id = ?', [answerId]);
         if (existing.length === 0) return res.status(404).json({ error: 'Answer not found' });
 
         const updates = [];
@@ -587,6 +622,7 @@ router.put('/api/admin/answers/:id', verifyAdmin, csrfValidate, [
         await db.query(`UPDATE question_answers SET ${updates.join(', ')} WHERE id = ?`, [...updateVals, answerId]);
         const action = is_approved === undefined ? 'EDIT_ANSWER' : (is_approved ? 'APPROVE_ANSWER' : 'REJECT_ANSWER');
         await createAuditLog(req.admin.id, action, `Answer ID: ${answerId}`, req.ip);
+        invalidateTeacherAi([existing[0].teacher_id]);
         res.json({
             success: true,
             message: is_approved === undefined ? 'Answer updated' : (is_approved ? 'Answer approved' : 'Answer rejected')
@@ -604,10 +640,12 @@ router.delete('/api/admin/answers/:id', verifyAdmin, csrfValidate, async (req, r
         if (!Number.isInteger(answerId) || answerId < 1) {
             return res.status(400).json({ error: 'Invalid answer ID' });
         }
+        const [owners] = await db.query('SELECT q.teacher_id FROM question_answers a JOIN questions q ON q.id = a.question_id WHERE a.id = ?', [answerId]);
         const [result] = await db.query('DELETE FROM question_answers WHERE id = ?', [answerId]);
         if (result.affectedRows === 0) return res.status(404).json({ error: 'Answer not found' });
 
         await createAuditLog(req.admin.id, 'DELETE_ANSWER', `Deleted answer ID: ${answerId}`, req.ip);
+        invalidateTeacherAi(owners.map((r) => r.teacher_id));
         res.json({ success: true, message: 'Answer deleted successfully' });
     } catch (error) {
         console.error('Error deleting answer:', error);
@@ -763,6 +801,7 @@ router.post('/api/admin/reviews/bulk', verifyAdmin, csrfValidate, [
         if (cleanIds.length === 0) return res.status(400).json({ error: 'No valid review ids' });
 
         const placeholders = cleanIds.map(() => '?').join(',');
+        const [owners] = await db.query(`SELECT DISTINCT teacher_id FROM reviews WHERE id IN (${placeholders})`, cleanIds);
         const approved = action === 'approve' ? 1 : 0;
         const [result] = await db.query(
             `UPDATE reviews SET is_approved = ? WHERE id IN (${placeholders})`,
@@ -775,6 +814,7 @@ router.post('/api/admin/reviews/bulk', verifyAdmin, csrfValidate, [
             req.ip
         );
         invalidateCache('teachers');
+        invalidateTeacherAi(owners.map((r) => r.teacher_id));
         res.json({ success: true, updated: result.affectedRows });
     } catch (error) {
         console.error('Error in bulk review update:', error);

@@ -1,9 +1,13 @@
 // AI summary of a teacher's approved reviews, in Roman Urdu.
 //
 // A summary is generated once and saved in teacher_summaries. It is shown
-// as-is until a NEW review is approved (the signature is the newest approved
-// review id), so page views and review edits cost no AI quota at all.
+// as-is while the approved reviews are unchanged: the signature is a hash of
+// every approved review's id, text and courses, so approving, editing,
+// unapproving or deleting ANY review regenerates it (a removed review must
+// not live on in the summary). Admin moderation also deletes the saved
+// summary outright, so a stale one is never served after a removal.
 // Failures back off per teacher so a busy Gemini is not asked on every visit.
+// Calls count against the global daily AI budget (lib/aiBudget.js).
 
 const crypto = require('crypto');
 const db = require('../db');
@@ -16,21 +20,10 @@ const { romanUrduShare, hasForeignLetters, withoutForeignScript } = require('./c
 const MIN_REVIEWS = 3;
 const MAX_REVIEWS_IN_PROMPT = 150;
 const MAX_CHARS_IN_PROMPT = 40000;
-const DAILY_LIMIT = () => Math.max(0, parseInt(process.env.SUMMARY_PER_DAY, 10) || 150);
-
 // After a failed attempt, wait before asking Gemini again for that teacher.
 const RETRY_AFTER_FAILURE_MS = () => Math.max(0, parseInt(process.env.SUMMARY_RETRY_AFTER_MS, 10) || 15 * 60 * 1000);
 const inFlight = new Map(); // teacherId -> Promise
 const lastFailure = new Map(); // teacherId -> ms timestamp
-let budget = { day: '', used: 0 };
-
-const takeBudget = () => {
-    const day = new Date().toISOString().slice(0, 10);
-    if (budget.day !== day) budget = { day, used: 0 };
-    if (budget.used >= DAILY_LIMIT()) return false;
-    budget.used += 1;
-    return true;
-};
 
 const SYSTEM_PROMPT = `You summarise anonymous student reviews of one university teacher for "UMT Teacher Reviews" (University of Management and Technology, Lahore).
 
@@ -49,11 +42,18 @@ Return ONLY a JSON object, no markdown:
 {"overview": "1-2 sentences overall picture", "pros": ["2-4 short points students like"], "cons": ["0-3 short points students find difficult"]}
 Each point is at most 15 words. Use an empty array if there is nothing real to say.`;
 
-// The newest approved review id: changes only when a new review is approved
-// (or the newest one is removed). Edits to older reviews do not regenerate.
-const signatureFor = (reviews) => `n:${reviews.reduce((m, r) => Math.max(m, Number(r.id) || 0), 0)}`;
-// Signatures written before this scheme (sha1 of every review id + length).
-const LEGACY_SIGNATURE = /^[0-9a-f]{40}$/;
+// Hash of every approved review (id, text, courses), sorted by id so row
+// order does not matter. Any approval, edit, unapproval or deletion changes
+// it. 40 hex chars fits the signature CHAR(40) column.
+const signatureFor = (reviews) => crypto.createHash('sha1')
+    .update([...reviews]
+        .sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0))
+        .map((r) => `${r.id}\u0000${r.comment || ''}\u0000${r.courses || ''}`)
+        .join('\u0001'))
+    .digest('hex');
+// Signatures written before this scheme: 'n:<newest id>' or an older sha1.
+// A Roman Urdu summary under one is kept once (see below), then re-signed.
+const LEGACY_SIGNATURE = /^(?:n:\d+|[0-9a-f]{40})$/;
 
 /**
  * True when every sentence of the summary reads as Roman Urdu. Checked line by
@@ -79,7 +79,8 @@ const translateToRomanUrdu = async (parsed) => {
             contents: [{ role: 'user', parts: [{ text: JSON.stringify(parsed) }] }],
             maxOutputTokens: 600,
             temperature: 0.2,
-            responseMimeType: 'application/json'
+            responseMimeType: 'application/json',
+            budgetKind: 'summary'
         });
         // eslint-disable-next-line no-use-before-define
         const translated = parseSummary(fixed.text);
@@ -170,7 +171,6 @@ const getTeacherSummary = async (teacherId) => {
         if (isRomanUrdu(cached.parsed) || recentlyFailed() || inFlight.has(teacherId)) return respond(cached);
         // Saved summary with English lines: translate it once (small call, no reviews).
         const job = (async () => {
-            if (!takeBudget()) return respond(cached);
             const translated = await translateToRomanUrdu(cached.parsed);
             if (!translated) {
                 lastFailure.set(teacherId, Date.now());
@@ -198,16 +198,14 @@ const getTeacherSummary = async (teacherId) => {
     }
 
     const job = (async () => {
-        if (!takeBudget()) {
-            return cached ? respond(cached, { stale: true }) : { available: false, reason: 'busy' };
-        }
         try {
             const { text, model } = await gemini.generate({
                 system: SYSTEM_PROMPT,
                 contents: [{ role: 'user', parts: [{ text: buildPrompt(teachers[0], reviews) }] }],
                 maxOutputTokens: 700,
                 temperature: 0.3,
-                responseMimeType: 'application/json'
+                responseMimeType: 'application/json',
+                budgetKind: 'summary'
             });
             let parsed = parseSummary(text);
             if (!parsed) {
@@ -231,7 +229,9 @@ const getTeacherSummary = async (teacherId) => {
             return { available: true, ...withoutForeignScript(parsed), review_count: reviews.length, generated_at: new Date().toISOString() };
         } catch (err) {
             logJson('warn', 'summary_failed', { teacher_id: teacherId, kind: err && err.kind, reason: String(err && err.message).slice(0, 200) });
-            lastFailure.set(teacherId, Date.now());
+            // Budget exhaustion is not a failure to back off from: the next
+            // page view after the UTC day rolls over should regenerate.
+            if (!err || err.kind !== 'budget') lastFailure.set(teacherId, Date.now());
             return cached ? respond(cached, { stale: true }) : { available: false, reason: 'busy' };
         }
     })();
@@ -254,5 +254,6 @@ module.exports = {
     parseSummary,
     MIN_REVIEWS,
     isRomanUrdu,
-    _resetBudget: () => { budget = { day: '', used: 0 }; lastFailure.clear(); },
+    _signatureFor: signatureFor,
+    _resetBudget: () => { lastFailure.clear(); },
 };

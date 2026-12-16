@@ -11,7 +11,7 @@ const { detectFlaggedText, moderationFlagFor } = require('../contentFilter');
 const state = require('../state');
 const { clampInt } = require('../lib/validation');
 const { parseCookies } = require('../lib/cookies');
-const { reviewLimiter, searchLimiter, questionLimiter, replyLimiter, voteLimiter, trackLimiter, clientErrorLimiter } = require('../lib/limiters');
+const { reviewLimiter, searchLimiter, questionLimiter, replyLimiter, voteLimiter, trackLimiter, clientErrorLimiter, summaryLimiter } = require('../lib/limiters');
 const { recordSearchGap } = require('../lib/searchGaps');
 const { getCached, setCache, invalidateCache } = require('../lib/cache');
 const { normalizeReviewText } = require('../lib/content');
@@ -789,7 +789,7 @@ router.post('/api/reviews/:id/helpful', csrfValidate, voteLimiter, helpfulVote(t
 router.delete('/api/reviews/:id/helpful', csrfValidate, voteLimiter, helpfulVote(false));
 
 // GET /api/teachers/:id/summary - AI summary of the approved reviews (Roman Urdu)
-router.get('/api/teachers/:id/summary', async (req, res) => {
+router.get('/api/teachers/:id/summary', summaryLimiter, async (req, res) => {
     try {
         const teacherId = Number.parseInt(req.params.id, 10);
         if (!Number.isInteger(teacherId) || teacherId < 1) return res.status(400).json({ error: 'Invalid teacher ID' });

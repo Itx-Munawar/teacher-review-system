@@ -187,15 +187,22 @@ describe('review extras, summaries, analytics and errors', { skip: SKIP }, () =>
             assert.equal(fake.calls.length, 1, 'cached: no second model call');
         });
 
-        it('keeps the saved summary when an existing review is edited', async () => {
+        it('regenerates the summary when an existing review is edited', async () => {
+            // Signature is a content hash: editing even the oldest approved
+            // review invalidates the saved summary (removed/edited text must
+            // not live on in the AI summary).
             await dbQuery("UPDATE reviews SET comment = CONCAT(comment, ' Edited later with more words.') WHERE teacher_id = ? AND is_approved = 1 ORDER BY id LIMIT 1", [waqar]);
+            fake.queue.push({ status: 200, text: SUMMARY_JSON('Edit ke baad ka khulasa.') });
             const res = await createClient(server.baseUrl).get(`/api/teachers/${waqar}/summary`);
-            assert.equal(res.body.overview, 'Zyada tar students khush hain.');
+            assert.equal(res.body.overview, 'Edit ke baad ka khulasa.');
             assert.equal(res.body.stale, undefined);
-            assert.equal(fake.calls.length, 0, 'edits do not spend AI quota');
+            assert.equal(fake.calls.length, 1, 'one regeneration call');
+            const again = await createClient(server.baseUrl).get(`/api/teachers/${waqar}/summary`);
+            assert.equal(again.body.overview, 'Edit ke baad ka khulasa.');
+            assert.equal(fake.calls.length, 1, 'then cached again');
         });
 
-        it('regenerates after a new review is approved, and falls back to the old one on failure', async () => {
+        it('regenerates after a new review is approved; moderation deletes the old summary so failure is busy, not stale', async () => {
             const r = await dbQuery("INSERT INTO reviews (teacher_id, comment, is_approved) VALUES (?, 'Very helpful in office hours.', 0)", [waqar]);
             // Pending review: signature unchanged, still cached.
             await createClient(server.baseUrl).get(`/api/teachers/${waqar}/summary`);
@@ -204,17 +211,17 @@ describe('review extras, summaries, analytics and errors', { skip: SKIP }, () =>
             const res = await admin.put(`/api/admin/reviews/${r.insertId}`, { is_approved: true });
             assert.equal(res.status, 200, res.text);
 
+            // Approving deleted the saved summary, so a failed regeneration
+            // has nothing stale to fall back to.
             fake.queue.push({ status: 503 });
             const stale = await createClient(server.baseUrl).get(`/api/teachers/${waqar}/summary`);
-            assert.equal(stale.body.available, true);
-            assert.equal(stale.body.stale, true);
-            assert.equal(stale.body.overview, 'Zyada tar students khush hain.');
+            assert.deepEqual([stale.body.available, stale.body.reason], [false, 'busy']);
             assert.equal(stale.headers.get('cache-control'), 'no-store');
 
-            // Right after a failure the saved summary is served without asking again.
+            // Right after a failure the model is not asked again immediately.
             fake.calls.length = 0;
             const again = await createClient(server.baseUrl).get(`/api/teachers/${waqar}/summary`);
-            assert.equal(again.body.stale, true);
+            assert.deepEqual([again.body.available, again.body.reason], [false, 'busy']);
             assert.equal(fake.calls.length, 0, 'failure back-off: no immediate retry');
 
             await new Promise((r) => setTimeout(r, 1600));
@@ -249,7 +256,7 @@ describe('review extras, summaries, analytics and errors', { skip: SKIP }, () =>
             assert.equal(kept.body.overview, 'Zyada tar students kehte hain ke concepts clear karti hain.');
             assert.equal(fake.calls.length, 0);
             const [row] = await dbQuery('SELECT signature FROM teacher_summaries WHERE teacher_id = ?', [hira]);
-            assert.match(row.signature, /^n:\d+$/);
+            assert.match(row.signature, /^[0-9a-f]{40}$/, 're-signed with the content hash');
 
             await dbQuery('UPDATE teacher_summaries SET signature = ?, summary = ? WHERE teacher_id = ?',
                 [legacy, JSON.stringify({ overview: 'Students appreciate the teacher a lot.', pros: ['Kind'], cons: [] }), hira]);

@@ -187,6 +187,14 @@ const runSchemaBootstrap = async () => {
                     PRIMARY KEY (teacher_id)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
             `],
+            ['ai_usage_daily', 'aiBudgetReady', `
+                CREATE TABLE IF NOT EXISTS ai_usage_daily (
+                    day DATE NOT NULL,
+                    calls INT UNSIGNED NOT NULL DEFAULT 0,
+                    summary_calls INT UNSIGNED NOT NULL DEFAULT 0,
+                    PRIMARY KEY (day)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            `],
             ['chat_answer_cache', 'chatCacheReady', `
                 CREATE TABLE IF NOT EXISTS chat_answer_cache (
                     cache_key CHAR(64) NOT NULL,
