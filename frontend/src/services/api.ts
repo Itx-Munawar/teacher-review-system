@@ -357,16 +357,18 @@ export interface Admin2faProvision {
     otpauth_uri: string;
 }
 
-export const getAdmin2faProvision = () => {
-    return api.post<{ secret: string; otpauth_uri: string }>('/admin/2fa/setup', {});
+// Step-up: changing 2FA requires the current password, and a fresh TOTP
+// code when 2FA is already enabled (enforced server-side).
+export const getAdmin2faProvision = (password: string, totpCode?: string) => {
+    return api.post<{ secret: string; otpauth_uri: string }>('/admin/2fa/setup', { password, totp_code: totpCode || undefined });
 };
 
 export const confirmAdmin2fa = (code: string) => {
     return api.post('/admin/2fa/enable', { code });
 };
 
-export const disableAdmin2fa = () => {
-    return api.post('/admin/2fa/disable', {});
+export const disableAdmin2fa = (password: string, totpCode: string) => {
+    return api.post('/admin/2fa/disable', { password, totp_code: totpCode });
 };
 
 /**

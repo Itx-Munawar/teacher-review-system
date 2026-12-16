@@ -18,6 +18,9 @@ interface TeacherSidebarProps {
     compareList: Teacher[];
     isSearching: boolean;
     searchResults: Teacher[];
+    /** Search fetch failed (distinct from zero matches); shows error + Retry. */
+    searchError?: string | null;
+    retrySearch?: () => void;
     sortBy: string;
     setSortBy: (value: string) => void;
     departmentFilter: string;
@@ -58,6 +61,8 @@ const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
     compareList,
     isSearching,
     searchResults,
+    searchError = null,
+    retrySearch,
     sortBy,
     setSortBy,
     departmentFilter,
@@ -88,7 +93,7 @@ const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
                 onCompare={handleCompareToggle}
                 isInCompare={(teacher) => compareList.some(t => t.id === teacher.id)}
             />
-            {isSearching && searchTerm && (
+            {isSearching && searchTerm && !searchError && (
                 <div className="search-info">
                     Found {searchResults.length} teacher{searchResults.length !== 1 ? 's' : ''} matching "{searchTerm}"
                 </div>
@@ -129,6 +134,10 @@ const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
                         <TeacherCardSkeleton key={i} />
                     ))}
                 </>
+            ) : isSearching && searchError && displayTeachers.length === 0 ? (
+                <div className="error-message" role="alert">
+                    {searchError} <button onClick={() => retrySearch?.()} className="retry-btn">Retry</button>
+                </div>
             ) : error ? (
                 <div className="error-message">
                     {error} <button onClick={() => loadTeachers(1)} className="retry-btn">Retry</button>
@@ -137,6 +146,11 @@ const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
                 <div className="no-results">No teachers match your search. Try a shorter name or a department.</div>
             ) : (
                 <>
+                    {isSearching && searchError && (
+                        <div className="error-message" role="alert">
+                            {searchError} <button onClick={() => retrySearch?.()} className="retry-btn">Retry</button>
+                        </div>
+                    )}
                     {listSource !== 'live' && (
                         <div className={`list-source-note list-source-${listSource}`} role="status">
                             {listSource === 'updating' ? (

@@ -131,6 +131,31 @@ describe('App — search (regression)', () => {
         expect(screen.getAllByText('Ali Raza').length).toBeGreaterThanOrEqual(1);
     });
 
+    it('a failed search shows an error with Retry, not "no matches", and retry recovers', async () => {
+        let listSearchCalls = 0;
+        vi.mocked(searchAllTeachers).mockImplementation(((_q: string, limit?: number) => {
+            if (limit === 50) {
+                listSearchCalls += 1;
+                return listSearchCalls === 1
+                    ? Promise.reject(new Error('API down'))
+                    : Promise.resolve({ data: [ALI_HARRIS] });
+            }
+            return Promise.resolve({ data: [] });
+        }) as never);
+        renderApp();
+        await waitFor(() => expect(screen.getByText('Umer Usman')).toBeInTheDocument());
+        const input = screen.getByPlaceholderText('Search by teacher or department');
+        fireEvent.focus(input);
+        fireEvent.change(input, { target: { value: 'Ali' } });
+
+        expect(await screen.findByRole('alert', {}, { timeout: 5000 })).toHaveTextContent(/Search could not load/);
+        expect(screen.queryByText(/No teachers match/)).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        await waitFor(() => expect(screen.getByText(/Found 1 teacher matching/)).toBeInTheDocument(), { timeout: 5000 });
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
     it('the sidebar search shows matches only in the list, with no duplicate suggestion dropdown', async () => {
         renderApp();
         await waitFor(() => expect(screen.getByText('Umer Usman')).toBeInTheDocument());

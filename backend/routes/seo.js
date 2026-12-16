@@ -17,7 +17,9 @@ router.get('/sitemap.xml', async (req, res) => {
         const [teachers] = await db.query(`
             SELECT t.id, t.created_at,
                    (SELECT MAX(r.created_at) FROM reviews r
-                     WHERE r.teacher_id = t.id AND r.is_approved = 1) AS last_review
+                     WHERE r.teacher_id = t.id AND r.is_approved = 1) AS last_review,
+                   (SELECT COUNT(*) FROM reviews r
+                     WHERE r.teacher_id = t.id AND r.is_approved = 1) AS review_count
             FROM teachers t
             ORDER BY t.name
         `);
@@ -96,12 +98,15 @@ router.get('/sitemap.xml', async (req, res) => {
         });
 
         // Teacher pages: last approved review, or the row's creation date.
+        // Zero-review pages are thin, so they get low priority/monthly to
+        // keep crawl budget on pages with actual content.
         teachers.forEach((teacher) => {
+            const reviewed = Number(teacher.review_count) > 0;
             addUrl(
                 `${baseUrl}/teacher/${teacher.id}`,
                 asDate(teacher.last_review || teacher.created_at),
-                'weekly',
-                '0.8'
+                reviewed ? 'weekly' : 'monthly',
+                reviewed ? '0.8' : '0.3'
             );
         });
 
@@ -203,7 +208,8 @@ const sendPreview = (res, status, page) => {
     // handing it to a real visitor of the same URL.
     res.set('Cache-Control', 'private, max-age=600');
     res.set('Vary', 'User-Agent');
-    res.set('X-Robots-Tag', 'noindex');
+    // No X-Robots-Tag: search crawlers (Googlebot etc., matched in
+    // vercel.json) receive this same page and must be able to index it.
     res.send(page);
 };
 

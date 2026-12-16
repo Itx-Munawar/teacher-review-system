@@ -386,6 +386,10 @@ const AdminPanel = memo(({
     const [totpSecret, setTotpSecret] = useState<string | null>(null);
     const [totpUri, setTotpUri] = useState<string | null>(null);
     const [totpCode, setTotpCode] = useState('');
+    // Step-up credentials for changing 2FA (server requires current password,
+    // plus a fresh code when 2FA is already enabled).
+    const [stepUpPassword, setStepUpPassword] = useState('');
+    const [stepUpCode, setStepUpCode] = useState('');
     const [totpError, setTotpError] = useState('');
     const [totpLoading, setTotpLoading] = useState(false);
     /** Sync from the server-side enable flag; the user cannot disable 2FA without
@@ -399,10 +403,12 @@ const AdminPanel = memo(({
         setTotpError('');
         setTotpLoading(true);
         try {
-            const res = await getAdmin2faProvision();
+            const res = await getAdmin2faProvision(stepUpPassword, totpEnabled ? stepUpCode : undefined);
             const data = res.data;
             setTotpSecret(data.secret);
             setTotpUri(data.otpauth_uri);
+            setStepUpPassword('');
+            setStepUpCode('');
         } catch (err: any) {
             console.error('2FA provision failed:', err);
             setTotpError(err?.response?.data?.error || 'Failed to start 2FA setup');
@@ -440,11 +446,13 @@ const AdminPanel = memo(({
         if (!ok) return;
         setTotpLoading(true);
         try {
-            await disableAdmin2fa();
+            await disableAdmin2fa(stepUpPassword, stepUpCode);
             setTotpSecret(null);
             setTotpUri(null);
             setTotpCode('');
             setTotpEnabled(false);
+            setStepUpPassword('');
+            setStepUpCode('');
         } catch (err: any) {
             console.error('2FA disable failed:', err);
             setTotpError(err?.response?.data?.error || 'Failed to disable 2FA');
@@ -1543,22 +1551,59 @@ const AdminPanel = memo(({
                         <p style={{ margin: '8px 0 0', fontSize: '0.85rem', color: '#475569' }}>
                             Your authenticator app will generate a new 6-digit code every 30 seconds. Use it when signing in.
                         </p>
-                        <button
-                            onClick={disable2fa}
-                            className="admin-mini-btn admin-mini-reject"
-                            disabled={totpLoading}
-                            style={{ marginTop: '12px' }}
-                        >
-                            Disable 2FA
-                        </button>
+                        <p style={{ margin: '12px 0 8px', fontSize: '0.85rem', color: '#475569' }}>
+                            To disable or replace 2FA, confirm your current password and a fresh code from the app:
+                        </p>
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                            <input
+                                type="password"
+                                autoComplete="current-password"
+                                placeholder="Current password"
+                                value={stepUpPassword}
+                                onChange={(e) => setStepUpPassword(e.target.value)}
+                                style={{ padding: '6px 10px', fontSize: '0.95rem' }}
+                            />
+                            <input
+                                type="text"
+                                inputMode="numeric"
+                                pattern="[0-9]{6}"
+                                maxLength={8}
+                                placeholder="6-digit code"
+                                value={stepUpCode}
+                                onChange={(e) => setStepUpCode(e.target.value.replace(/\D/g, ''))}
+                                style={{ padding: '6px 10px', width: '140px', fontSize: '1rem', fontFamily: 'monospace', letterSpacing: '0.1em' }}
+                            />
+                            <button
+                                onClick={disable2fa}
+                                className="admin-mini-btn admin-mini-reject"
+                                disabled={totpLoading || !stepUpPassword || stepUpCode.length < 6}
+                            >
+                                Disable 2FA
+                            </button>
+                        </div>
+                        {totpError && <p style={{ color: '#dc2626', fontSize: '0.85rem', marginTop: '8px' }}>{totpError}</p>}
                     </div>
                 ) : (
                     <div>
                         {!totpSecret ? (
                             <>
-                                <button onClick={start2fa} className="add-teacher-btn" disabled={totpLoading}>
-                                    {totpLoading ? 'Generating…' : 'Start 2FA Setup'}
-                                </button>
+                                <p style={{ fontSize: '0.85rem', color: '#475569', margin: '0 0 8px' }}>
+                                    Confirm your current password to start setup:
+                                </p>
+                                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                                    <input
+                                        type="password"
+                                        autoComplete="current-password"
+                                        placeholder="Current password"
+                                        value={stepUpPassword}
+                                        onChange={(e) => setStepUpPassword(e.target.value)}
+                                        style={{ padding: '6px 10px', fontSize: '0.95rem' }}
+                                    />
+                                    <button onClick={start2fa} className="add-teacher-btn" disabled={totpLoading || !stepUpPassword}>
+                                        {totpLoading ? 'Generating…' : 'Start 2FA Setup'}
+                                    </button>
+                                </div>
+                                {totpError && <p style={{ color: '#dc2626', fontSize: '0.85rem', marginTop: '8px' }}>{totpError}</p>}
                             </>
                         ) : (
                             <div>

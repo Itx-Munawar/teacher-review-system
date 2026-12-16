@@ -24,6 +24,11 @@ const DepartmentPage: React.FC = () => {
     const [total, setTotal] = useState(0);
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
+    // Fetch failure is distinct from a genuinely empty department: it shows
+    // an error + Retry and must never trigger noindex (see robots effect).
+    const [loadError, setLoadError] = useState(false);
+    const [loadMoreError, setLoadMoreError] = useState(false);
+    const [retryCount, setRetryCount] = useState(0);
     // Bumped whenever the department changes so a slow "load more" for the old
     // department cannot append its rows to the new one.
     const loadGeneration = useRef(0);
@@ -39,6 +44,8 @@ const DepartmentPage: React.FC = () => {
         let cancelled = false;
         loadGeneration.current += 1;
         setLoading(true);
+        setLoadError(false);
+        setLoadMoreError(false);
         setPage(1);
         getTeachers(1, 'name', department).then((res) => {
             if (cancelled) return;
@@ -46,26 +53,24 @@ const DepartmentPage: React.FC = () => {
             setTotal(res.data.pagination?.total || 0);
             setTotalPages(res.data.pagination?.totalPages || 1);
         }).catch(() => {
-            if (!cancelled) {
-                setTeachers([]);
-                setTotal(0);
-                setTotalPages(1);
-            }
+            if (!cancelled) { setLoadError(true); setTotal(0); }
         }).finally(() => {
             if (!cancelled) setLoading(false);
         });
         return () => { cancelled = true; };
-    }, [department]);
+    }, [department, retryCount]);
 
     // An empty result usually means the department name in the URL is wrong
     // (or the department was renamed), so keep the soft-404 out of the index.
+    // A fetch failure proves nothing about the department: never noindex on
+    // error, or a transient outage during a crawl deindexes a real page.
     useEffect(() => {
         if (loading) return;
         const robots = document.head.querySelector('meta[name="robots"]');
         if (robots) {
-            robots.setAttribute('content', teachers.length === 0 ? 'noindex, nofollow' : 'index, follow');
+            robots.setAttribute('content', !loadError && teachers.length === 0 ? 'noindex, nofollow' : 'index, follow');
         }
-    }, [loading, teachers.length]);
+    }, [loading, teachers.length, loadError]);
 
     // The API pages at 20 rows by default; the largest department has ~290
     // teachers, so the first page alone used to hide most of it.
@@ -73,6 +78,7 @@ const DepartmentPage: React.FC = () => {
         const nextPage = page + 1;
         const generation = loadGeneration.current;
         setLoadingMore(true);
+        setLoadMoreError(false);
         try {
             const res = await getTeachers(nextPage, 'name', department);
             if (generation !== loadGeneration.current) return;
@@ -82,6 +88,7 @@ const DepartmentPage: React.FC = () => {
             setTotal(res.data.pagination?.total ?? total);
         } catch {
             // Keep what is already on screen; the button stays available.
+            if (generation === loadGeneration.current) setLoadMoreError(true);
         } finally {
             setLoadingMore(false);
         }
@@ -110,6 +117,11 @@ const DepartmentPage: React.FC = () => {
                         <>
                             {Array.from({ length: 6 }).map((_, i) => <TeacherCardSkeleton key={i} />)}
                         </>
+                    ) : loadError ? (
+                        <div className="error-message" role="alert">
+                            Teachers could not load. Check your connection and try again.{' '}
+                            <button type="button" onClick={() => setRetryCount((c) => c + 1)} className="retry-btn">Retry</button>
+                        </div>
                     ) : teachers.length === 0 ? (
                         <div className="no-results">No teachers found in this department.</div>
                     ) : (
@@ -136,6 +148,12 @@ const DepartmentPage: React.FC = () => {
                                     </TiltCard>
                                 </div>
                             ))}
+                            {loadMoreError && (
+                                <div className="error-message" role="alert">
+                                    More teachers could not load.{' '}
+                                    <button type="button" onClick={handleLoadMore} className="retry-btn">Retry</button>
+                                </div>
+                            )}
                             {page < totalPages && (
                                 <button
                                     type="button"

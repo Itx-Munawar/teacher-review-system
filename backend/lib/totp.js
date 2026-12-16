@@ -58,19 +58,24 @@ const hotp = (secretBytes, counter) => {
 // a minute off still works; the code is a 22-bit space, so a 3-way check does
 // not meaningfully weaken brute-force resistance (the login is also
 // rate-limited and the password still gates the request).
-const totpVerify = (secret, code) => {
+// Returns the matched time-step, or null. Callers that authenticate with the
+// code store the step (admins.totp_last_step) and reject any step <= the last
+// accepted one, so a code cannot be replayed inside its ~90s validity window.
+const totpVerifyStep = (secret, code, nowMs = Date.now()) => {
     const clean = String(code || '').replace(/\s+/g, '');
-    if (!/^\d{6}$/.test(clean)) return false;
+    if (!/^\d{6}$/.test(clean)) return null;
     const secretBytes = base32Decode(secret);
-    if (secretBytes.length < 10) return false;
-    const step = Math.floor(Date.now() / 1000 / 30);
+    if (secretBytes.length < 10) return null;
+    const step = Math.floor(nowMs / 1000 / 30);
     const given = Buffer.from(clean);
     for (let i = -1; i <= 1; i++) {
         const candidate = Buffer.from(hotp(secretBytes, step + i));
-        if (crypto.timingSafeEqual(candidate, given)) return true;
+        if (crypto.timingSafeEqual(candidate, given)) return step + i;
     }
-    return false;
+    return null;
 };
+
+const totpVerify = (secret, code) => totpVerifyStep(secret, code) !== null;
 
 const totpProvisioningUri = (secret, username) => {
     const label = `UMT Teacher Reviews:${username}`;
@@ -91,5 +96,6 @@ module.exports = {
     generateTotpSecret,
     hotp,
     totpVerify,
+    totpVerifyStep,
     totpProvisioningUri
 };

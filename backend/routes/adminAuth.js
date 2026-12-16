@@ -12,8 +12,8 @@ const { isText } = require('../lib/validation');
 const { buildCookieOptions } = require('../lib/cookies');
 const { loginLimiter, resetLimiter, setupLimiter, resetUseLimiter } = require('../lib/limiters');
 const { sendEmail } = require('../lib/email');
-const { generateTotpSecret, totpVerify, totpProvisioningUri } = require('../lib/totp');
-const { signAdminToken, verifyAdmin, passwordProblem, DUMMY_HASH, hasAdminSession } = require('../lib/auth');
+const { generateTotpSecret, totpVerifyStep, totpProvisioningUri } = require('../lib/totp');
+const { signAdminToken, verifyAdmin, passwordProblem, DUMMY_HASH, hasAdminSession, revokeAdminSession } = require('../lib/auth');
 const { clientAddresses, clientKey, connectingKey } = require('../lib/clientIp');
 const { createAuditLog } = require('../lib/audit');
 
@@ -22,6 +22,96 @@ const router = express.Router();
 // Wrong passwords in a row before the account locks, and for how long.
 const MAX_FAILED_LOGINS = 5;
 const LOCK_MINUTES = 15;
+
+
+// Atomically count one failed credential check (password or TOTP) toward the
+// lockout. The increment happens inside the UPDATE, so parallel guesses
+// cannot all read the same count and write count+1, slipping past the lock.
+// An expired lock restarts the count from 1. Returns the new count and
+// whether this failure locked the account (audit + alert email included).
+const recordFailedAttempt = async (admin, req) => {
+    await db.query(
+        `UPDATE admins
+         SET failed_attempts = (@trs_failed := CASE
+                 WHEN locked_until IS NOT NULL AND locked_until <= NOW() THEN 1
+                 ELSE failed_attempts + 1 END),
+             locked_until = CASE
+                 WHEN @trs_failed >= ? THEN DATE_ADD(NOW(), INTERVAL ? MINUTE)
+                 WHEN locked_until IS NOT NULL AND locked_until <= NOW() THEN NULL
+                 ELSE locked_until END
+         WHERE id = ?`,
+        [MAX_FAILED_LOGINS, LOCK_MINUTES, admin.id]
+    );
+    const [rows] = await db.query('SELECT failed_attempts, locked_until FROM admins WHERE id = ?', [admin.id]);
+    const failedAttempts = rows[0]?.failed_attempts || 0;
+    const locked = Boolean(rows[0]?.locked_until && new Date(rows[0].locked_until) > new Date());
+    if (locked && failedAttempts === MAX_FAILED_LOGINS) {
+        await createAuditLog(null, 'LOGIN_LOCKOUT', `Locked after ${failedAttempts} failed attempts`, req.ip);
+        sendEmail(
+            admin.email,
+            'Security alert: repeated failed admin logins',
+            `<p>There were ${failedAttempts} failed login attempts for the admin account <strong>${admin.username}</strong> from ${req.ip || 'an unknown address'}.</p><p>The account is locked for ${LOCK_MINUTES} minutes. If this was you, wait or use "Forgot password" to unlock it at once. If it was not you, reset your password now.</p>`
+        );
+    }
+    return { failedAttempts, locked };
+};
+
+// Verify a TOTP code against replay: the matched step must be newer than the
+// last accepted one. Returns the step to store on success, or null. The
+// column check keeps this working before the boot migration has run.
+const freshTotpStep = (admin, code) => {
+    const step = totpVerifyStep(admin.totp_secret, code);
+    if (step === null) return null;
+    if (admin.totp_last_step !== null && admin.totp_last_step !== undefined && step <= Number(admin.totp_last_step)) {
+        return null; // replay of an already-accepted code
+    }
+    return step;
+};
+
+const storeTotpStep = async (admin, step) => {
+    if (!('totp_last_step' in admin)) return;
+    await db.query('UPDATE admins SET totp_last_step = ? WHERE id = ?', [step, admin.id]);
+};
+
+// Step-up authentication for changing 2FA itself. A session alone must never
+// be enough to replace or drop the second factor (that is exactly what a
+// stolen cookie would do): require the current password, and when 2FA is
+// already enabled also a fresh TOTP code. Wrong answers count toward the
+// login lockout. Returns the admin row, or null after sending the response.
+const requireStepUp = async (req, res) => {
+    const { password, totp_code } = req.body || {};
+    const [rows] = await db.query('SELECT * FROM admins WHERE id = ?', [req.admin.id]);
+    if (rows.length === 0) {
+        res.status(500).json({ error: 'Admin row not found' });
+        return null;
+    }
+    const admin = rows[0];
+    if (!isText(password, 200)) {
+        res.status(400).json({ error: 'Enter your current password to continue', requires_password: true });
+        return null;
+    }
+    if (!(await bcrypt.compare(password, admin.password))) {
+        await createAuditLog(admin.id, '2FA_STEPUP_FAILED', 'Wrong password while changing 2FA', req.ip);
+        await recordFailedAttempt(admin, req);
+        res.status(401).json({ error: 'Current password is incorrect' });
+        return null;
+    }
+    if (admin.totp_enabled && admin.totp_secret) {
+        if (!isText(totp_code, 10)) {
+            res.status(400).json({ error: 'Enter the current 6-digit code from your authenticator app', requires_totp: true });
+            return null;
+        }
+        const step = freshTotpStep(admin, totp_code);
+        if (step === null) {
+            await createAuditLog(admin.id, '2FA_STEPUP_FAILED', 'Wrong or replayed TOTP code while changing 2FA', req.ip);
+            await recordFailedAttempt(admin, req);
+            res.status(401).json({ error: 'That code did not match (or was already used). Wait for a fresh code and try again.' });
+            return null;
+        }
+        await storeTotpStep(admin, step);
+    }
+    return admin;
+};
 
 // ========== ADMIN API ENDPOINTS ==========
 
@@ -57,19 +147,7 @@ router.post('/api/admin/login', loginLimiter, csrfValidate, async (req, res) => 
         }
         const isValid = await bcrypt.compare(password, admin.password);
         if (!isValid) {
-            // After an expired lock the count starts again from zero.
-            const previous = lockedUntil ? 0 : (admin.failed_attempts || 0);
-            const failedAttempts = previous + 1;
-            const lockUntil = failedAttempts >= MAX_FAILED_LOGINS ? new Date(Date.now() + LOCK_MINUTES * 60 * 1000) : null;
-            await db.query('UPDATE admins SET failed_attempts = ?, locked_until = ? WHERE id = ?', [failedAttempts, lockUntil, admin.id]);
-            if (lockUntil) {
-                await createAuditLog(null, 'LOGIN_LOCKOUT', `Locked after ${failedAttempts} failed attempts`, req.ip);
-                sendEmail(
-                    admin.email,
-                    'Security alert: repeated failed admin logins',
-                    `<p>There were ${failedAttempts} failed login attempts for the admin account <strong>${admin.username}</strong> from ${req.ip || 'an unknown address'}.</p><p>The account is locked for ${LOCK_MINUTES} minutes. If this was you, wait or use "Forgot password" to unlock it at once. If it was not you, reset your password now.</p>`
-                );
-            }
+            await recordFailedAttempt(admin, req);
             return res.status(401).json({ error: 'Invalid credentials' });
         }
 
@@ -79,10 +157,16 @@ router.post('/api/admin/login', loginLimiter, csrfValidate, async (req, res) => 
             if (!totp_code) {
                 return res.status(200).json({ requires_totp: true });
             }
-            if (!totpVerify(admin.totp_secret, totp_code)) {
-                await createAuditLog(admin.id, '2FA_FAILED', 'Invalid TOTP code during login', req.ip);
+            const step = freshTotpStep(admin, totp_code);
+            if (step === null) {
+                // Wrong or replayed codes count toward the same lockout as
+                // wrong passwords; otherwise the 6-digit space could be
+                // ground down from many IPs with only the per-IP limiter.
+                await createAuditLog(admin.id, '2FA_FAILED', 'Invalid or replayed TOTP code during login', req.ip);
+                await recordFailedAttempt(admin, req);
                 return res.status(401).json({ error: 'Invalid 2FA code' });
             }
+            await storeTotpStep(admin, step);
         }
 
         await db.query('UPDATE admins SET failed_attempts = 0, locked_until = NULL WHERE id = ?', [admin.id]);
@@ -140,13 +224,20 @@ router.get('/api/admin/me', verifyAdmin, async (req, res) => {
 });
 
 // POST /api/admin/2fa/setup - start two-factor enrollment.
-// Saves a fresh secret (totp_enabled stays 0 until the code is confirmed) and
-// returns an otpauth:// URI the phone scans. Calling it again before enabling
-// replaces the secret, so a mistyped enrollment never strands the account.
+// Step-up required (current password, plus a fresh TOTP code when 2FA is
+// already enabled): on an enabled account this replaces the live secret, and
+// a stolen session must not be able to do that. Saves a fresh secret
+// (totp_enabled stays 0 until the code is confirmed) and returns an
+// otpauth:// URI the phone scans.
 router.post('/api/admin/2fa/setup', verifyAdmin, csrfValidate, async (req, res) => {
     try {
+        // Step-up: on an enabled account this replaces the live secret, so a
+        // session alone must not suffice (see requireStepUp).
+        const admin = await requireStepUp(req, res);
+        if (!admin) return;
         const secret = generateTotpSecret();
-        await db.query('UPDATE admins SET totp_secret = ?, totp_enabled = 0 WHERE id = ?', [secret, req.admin.id]);
+        const resetStep = 'totp_last_step' in admin ? ', totp_last_step = NULL' : '';
+        await db.query(`UPDATE admins SET totp_secret = ?, totp_enabled = 0${resetStep} WHERE id = ?`, [secret, req.admin.id]);
         await createAuditLog(req.admin.id, '2FA_SETUP', '2FA enrollment started', req.ip);
         res.json({
             secret,
@@ -170,16 +261,19 @@ router.post('/api/admin/2fa/enable', verifyAdmin, csrfValidate, async (req, res)
         let username = req.admin.username;
         // Setup may have stored the secret on a different row if the account
         // was re-created; always read the current row before verifying.
-        const [rows] = await db.query('SELECT totp_secret, totp_enabled FROM admins WHERE id = ?', [adminId]);
+        const [rows] = await db.query('SELECT * FROM admins WHERE id = ?', [adminId]);
         if (rows.length === 0) return res.status(500).json({ error: 'Admin row not found' });
         const { totp_secret, totp_enabled } = rows[0];
         if (!totp_secret) return res.status(400).json({ error: 'Run setup first (scan the QR/secret), then confirm with a code' });
         if (totp_enabled) return res.json({ success: true, message: 'Two-factor authentication is already enabled' });
-        if (!totpVerify(totp_secret, code)) {
-            await createAuditLog(adminId, '2FA_ENABLE_FAILED', 'Wrong code while enabling 2FA', req.ip);
+        const step = freshTotpStep(rows[0], code);
+        if (step === null) {
+            await createAuditLog(adminId, '2FA_ENABLE_FAILED', 'Wrong or replayed code while enabling 2FA', req.ip);
             return res.status(401).json({ error: 'That code did not match. Check the app and try again.' });
         }
-        await db.query('UPDATE admins SET totp_enabled = 1 WHERE id = ?', [adminId]);
+        const storeStep = 'totp_last_step' in rows[0] ? ', totp_last_step = ?' : '';
+        const params = storeStep ? [step, adminId] : [adminId];
+        await db.query(`UPDATE admins SET totp_enabled = 1${storeStep} WHERE id = ?`, params);
         await createAuditLog(adminId, '2FA_ENABLED', '2FA enrollment confirmed', req.ip);
         res.json({ success: true, message: 'Two-factor authentication is now enabled' });
     } catch (error) {
@@ -188,11 +282,14 @@ router.post('/api/admin/2fa/enable', verifyAdmin, csrfValidate, async (req, res)
     }
 });
 
-// POST /api/admin/2fa/disable - turn 2FA off. CSRF-protected like every other
-// state change; the audit row keeps a record of when it was dropped.
+// POST /api/admin/2fa/disable - turn 2FA off. Step-up required (current
+// password + fresh TOTP code); the audit row records when it was dropped.
 router.post('/api/admin/2fa/disable', verifyAdmin, csrfValidate, async (req, res) => {
     try {
-        await db.query('UPDATE admins SET totp_enabled = 0, totp_secret = NULL WHERE id = ?', [req.admin.id]);
+        const admin = await requireStepUp(req, res);
+        if (!admin) return;
+        const clearStep = 'totp_last_step' in admin ? ', totp_last_step = NULL' : '';
+        await db.query(`UPDATE admins SET totp_enabled = 0, totp_secret = NULL${clearStep} WHERE id = ?`, [req.admin.id]);
         await createAuditLog(req.admin.id, '2FA_DISABLED', '2FA turned off', req.ip);
         res.json({ success: true, message: 'Two-factor authentication disabled' });
     } catch (error) {
@@ -201,8 +298,15 @@ router.post('/api/admin/2fa/disable', verifyAdmin, csrfValidate, async (req, res
     }
 });
 
-// POST /api/admin/logout - clear the admin session cookie
-router.post('/api/admin/logout', csrfValidate, (req, res) => {
+// POST /api/admin/logout - clear the cookie AND revoke the token server-side
+// (token_version bump), so a copied cookie/header token dies with the logout
+// instead of staying valid and self-renewing until expiry.
+router.post('/api/admin/logout', csrfValidate, async (req, res) => {
+    try {
+        await revokeAdminSession(req);
+    } catch (error) {
+        console.error('Logout revocation failed:', error);
+    }
     res.clearCookie('admin_token', { ...buildCookieOptions(req), maxAge: undefined });
     res.json({ success: true, message: 'Logged out successfully' });
 });

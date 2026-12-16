@@ -14,6 +14,11 @@ const BCRYPT_ROUNDS = Math.min(15, Math.max(10, parseInt(process.env.BCRYPT_ROUN
 // client timer alone left a stolen cookie usable for the full JWT lifetime).
 const ADMIN_SESSION_MINUTES = Math.min(24 * 60, Math.max(5, parseInt(process.env.ADMIN_SESSION_MINUTES, 10) || 30));
 const ADMIN_SESSION_MS = ADMIN_SESSION_MINUTES * 60 * 1000;
+// Absolute session cap: sliding renewal keeps an active admin signed in, but
+// never past this long after the original login (auth_time claim), so a
+// copied cookie cannot renew itself forever.
+const ADMIN_SESSION_ABSOLUTE_HOURS = Math.min(72, Math.max(1, parseInt(process.env.ADMIN_SESSION_ABSOLUTE_HOURS, 10) || 12));
+const ADMIN_SESSION_ABSOLUTE_MS = ADMIN_SESSION_ABSOLUTE_HOURS * 60 * 60 * 1000;
 // Public site origin used in sitemap.xml / robots.txt. FRONTEND_URL is already
 // required at startup, so there is no reason to bake a deployment hostname in.
 const PUBLIC_SITE_URL = String(process.env.FRONTEND_URL || 'https://teacher-review-system-zeta.vercel.app').replace(/\/+$/, '');
@@ -50,6 +55,8 @@ module.exports = {
     BCRYPT_ROUNDS,
     ADMIN_SESSION_MINUTES,
     ADMIN_SESSION_MS,
+    ADMIN_SESSION_ABSOLUTE_HOURS,
+    ADMIN_SESSION_ABSOLUTE_MS,
     PUBLIC_SITE_URL,
     missingVars
 };

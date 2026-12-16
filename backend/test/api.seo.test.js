@@ -50,6 +50,7 @@ describe('link previews and teacher tidy-up', { skip: SKIP }, () => {
             assert.equal(res.status, 200);
             assert.match(res.headers.get('content-type'), /text\/html/);
             assert.match(res.headers.get('cache-control'), /private/);
+            assert.equal(res.headers.get('x-robots-tag'), null, 'search crawlers must be able to index this page');
             assert.equal(ogContent(res.text, 'og:title'), 'Sania &lt;Qamar&gt; - School of Systems and Technology | UMT Teacher Reviews');
             const description = ogContent(res.text, 'og:description');
             assert.match(description, /^2 anonymous student reviews\. Courses: Data Structures, OOP\./);
@@ -86,6 +87,22 @@ describe('link previews and teacher tidy-up', { skip: SKIP }, () => {
                 assert.equal(res.status, 404, id);
                 assert.match(ogContent(res.text, 'og:title'), /^UMT Teacher Reviews/);
             }
+        });
+    });
+
+    describe('sitemap', () => {
+        it('deprioritizes zero-review teachers, keeps reviewed ones high', async () => {
+            const res = await createClient(server.baseUrl).get('/sitemap.xml');
+            assert.equal(res.status, 200);
+            const entryFor = (id) => {
+                const match = new RegExp(`<url>\\s*<loc>[^<]*/teacher/${id}</loc>([\\s\\S]*?)</url>`).exec(res.text);
+                assert.ok(match, `sitemap entry for teacher ${id}`);
+                return match[1];
+            };
+            // withPhoto: 2 approved + 1 pending review -> reviewed tier.
+            assert.match(entryFor(withPhoto), /<changefreq>weekly<\/changefreq>\s*<priority>0\.8<\/priority>/);
+            // noPhoto: no reviews at all -> thin-page tier.
+            assert.match(entryFor(noPhoto), /<changefreq>monthly<\/changefreq>\s*<priority>0\.3<\/priority>/);
         });
     });
 

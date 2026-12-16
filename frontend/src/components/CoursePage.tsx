@@ -24,6 +24,9 @@ const CoursePage: React.FC = () => {
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [loadingMore, setLoadingMore] = useState(false);
+    // Fetch failure is distinct from a genuinely empty course.
+    const [loadError, setLoadError] = useState(false);
+    const [loadMoreError, setLoadMoreError] = useState(false);
 
     // SEO: each course page gets its own title, description and canonical URL
     useEffect(() => {
@@ -36,6 +39,7 @@ const CoursePage: React.FC = () => {
 
     const loadTeachers = async (pageNum: number) => {
         setLoading(pageNum === 1);
+        if (pageNum === 1) setLoadError(false); else setLoadMoreError(false);
         try {
             const res = await getTeachers(pageNum, 'name', undefined, 200, course);
             if (pageNum === 1) {
@@ -47,10 +51,7 @@ const CoursePage: React.FC = () => {
                 setTotalPages(res.data.pagination?.totalPages || 1);
             }
         } catch {
-            if (pageNum === 1) {
-                setTeachers([]);
-                setTotal(0);
-            }
+            if (pageNum === 1) { setLoadError(true); setTotal(0); } else setLoadMoreError(true);
         } finally {
             setLoading(false);
             setLoadingMore(false);
@@ -89,6 +90,11 @@ const CoursePage: React.FC = () => {
                                 <TeacherCardSkeleton key={t} />
                             ))}
                         </>
+                    ) : loadError ? (
+                        <div className="error-message" role="alert">
+                            Teachers could not load. Check your connection and try again.{' '}
+                            <button type="button" onClick={() => { setPage(1); loadTeachers(1); }} className="retry-btn">Retry</button>
+                        </div>
                     ) : teachers.length === 0 ? (
                         <div className="no-results">
                             No teachers found for course "{course}".
@@ -126,6 +132,12 @@ const CoursePage: React.FC = () => {
                                     </TiltCard>
                                 </div>
                             ))}
+                            {loadMoreError && (
+                                <div className="error-message" role="alert">
+                                    More teachers could not load.{' '}
+                                    <button type="button" onClick={handleLoadMore} className="retry-btn">Retry</button>
+                                </div>
+                            )}
                             {page < totalPages && (
                                 <button
                                     type="button"

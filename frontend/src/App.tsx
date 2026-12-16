@@ -84,6 +84,9 @@ const App: React.FC = () => {
     const [totalTeachersCount, setTotalTeachersCount] = useState(0);
     const [isSearching, setIsSearching] = useState(false);
     const [searchResults, setSearchResults] = useState<Teacher[]>([]);
+    // A failed search is NOT "no matches": keep it distinct so the sidebar
+    // can offer Retry instead of the empty-results copy.
+    const [searchError, setSearchError] = useState<string | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
     // Latest-wins guard for search fetches, so a slower earlier query cannot
     // overwrite the results of the query the user actually settled on.
@@ -315,6 +318,7 @@ const App: React.FC = () => {
     const performSearch = useCallback(async (value: string) => {
         const requestId = ++searchRequestRef.current;
         setIsSearching(true);
+        setSearchError(null);
         setLoading(true);
         // While a sleeping API wakes up, matches from the build snapshot are
         // shown after a short wait; the live results replace them.
@@ -330,11 +334,15 @@ const App: React.FC = () => {
                 setLoading(false);
             });
             if (requestId !== searchRequestRef.current) return;
+            setSearchError(null);
             setSearchResults(res.data || []);
         } catch (searchErr) {
             if (requestId !== searchRequestRef.current) return;
             console.error('Search error:', searchErr);
+            // Provisional snapshot matches stay on screen if we have them;
+            // the error note (with Retry) renders alongside either way.
             if (!showedProvisional) setSearchResults([]);
+            setSearchError('Search could not load. Check your connection and try again.');
         } finally {
             if (requestId === searchRequestRef.current) setLoading(false);
         }
@@ -361,6 +369,7 @@ const App: React.FC = () => {
         // teachers matching ..." line.
         if (!value.trim()) {
             setIsSearching(false);
+            setSearchError(null);
             setSearchResults([]);
             setCurrentPage(1);
             loadTeachers(1);
@@ -368,6 +377,10 @@ const App: React.FC = () => {
             performSearch(value);
         }
     }, [setSearchParams, loadTeachers, performSearch]);
+
+    const retrySearch = useCallback(() => {
+        if (searchTerm.trim()) performSearch(searchTerm);
+    }, [searchTerm, performSearch]);
 
     // Track mobile viewport for hiding the list when a detail page is open
     useEffect(() => {
@@ -995,6 +1008,8 @@ const App: React.FC = () => {
                     compareList={compareList}
                     isSearching={isSearching}
                     searchResults={searchResults}
+                    searchError={searchError}
+                    retrySearch={retrySearch}
                     sortBy={sortBy}
                     setSortBy={setSortBy}
                     departmentFilter={departmentFilter}

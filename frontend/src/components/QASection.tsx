@@ -18,14 +18,18 @@ const QASection: React.FC<QASectionProps> = ({ teacherId, teacherName }) => {
     const [openAnswerForms, setOpenAnswerForms] = useState<Record<number, boolean>>({});
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
+    // Load failure is distinct from "no questions yet" (and from form errors).
+    const [loadError, setLoadError] = useState('');
     const [success, setSuccess] = useState('');
 
     const loadQuestions = useCallback(() => {
         setLoading(true);
         getTeacherQuestions(teacherId).then((res) => {
             setQuestions(res.data || []);
+            setLoadError('');
         }).catch(() => {
-            setQuestions([]);
+            // Keep any questions already on screen; never fake an empty list.
+            setLoadError('Questions could not load. Check your connection and try again.');
         }).finally(() => setLoading(false));
     }, [teacherId]);
 
@@ -129,6 +133,10 @@ const QASection: React.FC<QASectionProps> = ({ teacherId, teacherName }) => {
                 <div className="qa-skeleton" aria-label="Loading questions" role="status">
                     {[0, 1, 2].map((i) => (<div key={i} className="qa-skeleton-bar skeleton" />))}
                 </div>
+            ) : loadError && questions.length === 0 ? (
+                <div className="error-message" role="alert">
+                    {loadError} <button type="button" onClick={loadQuestions} className="retry-btn">Retry</button>
+                </div>
             ) : questions.length === 0 ? (
                 <EmptyState
                     icon="help"
@@ -137,6 +145,12 @@ const QASection: React.FC<QASectionProps> = ({ teacherId, teacherName }) => {
                     compact
                 />
             ) : (
+                <>
+                {loadError && (
+                    <div className="error-message" role="alert">
+                        {loadError} <button type="button" onClick={loadQuestions} className="retry-btn">Retry</button>
+                    </div>
+                )}
                 <div className="qa-list">
                     {questions.map((q) => (
                         <div key={q.id} className="qa-item">
@@ -202,6 +216,7 @@ const QASection: React.FC<QASectionProps> = ({ teacherId, teacherName }) => {
                         </div>
                     ))}
                 </div>
+                </>
             )}
         </div>
     );

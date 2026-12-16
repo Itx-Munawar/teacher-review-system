@@ -6,7 +6,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const db = require('../db');
 const state = require('../state');
-const { JWT_SECRET, BCRYPT_ROUNDS, ADMIN_SESSION_MINUTES, ADMIN_SESSION_MS } = require('../config');
+const { JWT_SECRET, BCRYPT_ROUNDS, ADMIN_SESSION_MINUTES, ADMIN_SESSION_MS, ADMIN_SESSION_ABSOLUTE_MS } = require('../config');
 const { parseCookies, buildCookieOptions } = require('./cookies');
 
 // JWTs are stateless, so a stolen token would otherwise stay valid until it
@@ -16,11 +16,16 @@ const { parseCookies, buildCookieOptions } = require('./cookies');
 // skipped if the column is not present yet, so a failed migration can never
 // lock the admin out of their own panel.
 
+// auth_time is when the admin originally logged in. Sliding renewal carries
+// it forward unchanged, and verifyAdmin refuses tokens older than the
+// absolute cap however recently they were renewed. Tokens issued before this
+// claim existed fall back to iat, so existing sessions are not cut short.
 const signAdminToken = (admin) => jwt.sign(
     {
         id: admin.id,
         username: admin.username,
-        tv: admin.token_version || admin.tv || 0
+        tv: admin.token_version || admin.tv || 0,
+        auth_time: admin.auth_time || Math.floor(Date.now() / 1000)
     },
     JWT_SECRET,
     { algorithm: 'HS256', expiresIn: `${ADMIN_SESSION_MINUTES}m` }
@@ -34,6 +39,12 @@ const refreshAdminSession = (req, res, decoded, cookieToken) => {
     const remainingMs = decoded.exp * 1000 - Date.now();
     if (remainingMs > ADMIN_SESSION_MS / 2) return;
     res.cookie('admin_token', signAdminToken(decoded), buildCookieOptions(req));
+};
+
+const sessionPastAbsoluteCap = (decoded) => {
+    const authTime = decoded.auth_time || decoded.iat;
+    if (!authTime) return false;
+    return Date.now() - authTime * 1000 > ADMIN_SESSION_ABSOLUTE_MS;
 };
 
 const verifyAdmin = (req, res, next) => {
@@ -50,6 +61,9 @@ const verifyAdmin = (req, res, next) => {
         decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
     } catch (error) {
         return res.status(403).json({ error: 'Invalid token' });
+    }
+    if (sessionPastAbsoluteCap(decoded)) {
+        return res.status(403).json({ error: 'Session expired. Please log in again.' });
     }
 
     if (!state.adminTokenVersionReady) {
@@ -109,6 +123,7 @@ const hasAdminSession = async (req) => {
     } catch (error) {
         return false;
     }
+    if (sessionPastAbsoluteCap(decoded)) return false;
     if (!state.adminTokenVersionReady) return true;
     try {
         const [rows] = await db.query('SELECT token_version FROM admins WHERE id = ?', [decoded.id]);
@@ -118,11 +133,32 @@ const hasAdminSession = async (req) => {
     }
 };
 
+// Logout revocation: bump token_version so the token being logged out (and
+// every other outstanding session for that admin) stops working at once,
+// instead of a copied cookie staying valid until expiry. Best-effort: an
+// already-invalid token simply has nothing to revoke.
+const revokeAdminSession = async (req) => {
+    if (!state.adminTokenVersionReady) return false;
+    const cookies = parseCookies(req);
+    const token = req.headers.authorization?.split(' ')[1] || cookies.admin_token;
+    if (!token) return false;
+    let decoded;
+    try {
+        decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+    } catch (error) {
+        return false;
+    }
+    await db.query('UPDATE admins SET token_version = token_version + 1 WHERE id = ?', [decoded.id]);
+    return true;
+};
+
 module.exports = {
     signAdminToken,
     refreshAdminSession,
     verifyAdmin,
     passwordProblem,
     DUMMY_HASH,
-    hasAdminSession
+    hasAdminSession,
+    revokeAdminSession,
+    sessionPastAbsoluteCap
 };

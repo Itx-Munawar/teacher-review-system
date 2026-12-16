@@ -304,6 +304,18 @@ const runSchemaBootstrap = async () => {
         } catch (totpErr) {
             console.error('⚠️ Could not ensure admins.totp_* columns:', totpErr.message);
         }
+        // Last accepted TOTP time-step (replay protection). Separate check so
+        // installs that already have totp_enabled still gain the column; NULL
+        // means no code accepted yet. BIGINT: steps are ~59M and growing.
+        try {
+            const [stepCol] = await db.query("SHOW COLUMNS FROM admins LIKE 'totp_last_step'");
+            if (stepCol.length === 0) {
+                await db.query('ALTER TABLE admins ADD COLUMN totp_last_step BIGINT DEFAULT NULL');
+                console.log('✅ Added totp_last_step column to admins table');
+            }
+        } catch (stepErr) {
+            console.error('⚠️ Could not ensure admins.totp_last_step column:', stepErr.message);
+        }
         // Zero-result search terms (content-gap signals). Pruned after 30 days.
         try {
             await db.query(`
