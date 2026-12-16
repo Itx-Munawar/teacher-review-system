@@ -1,4 +1,4 @@
-// AI summary of a teacher's approved reviews, in Roman Urdu.
+// AI summary of a teacher's approved reviews, in simple English.
 //
 // A summary is generated once and saved in teacher_summaries. It is shown
 // as-is while the approved reviews are unchanged: the signature is a hash of
@@ -27,70 +27,109 @@ const lastFailure = new Map(); // teacherId -> ms timestamp
 
 const SYSTEM_PROMPT = `You summarise anonymous student reviews of one university teacher for "UMT Teacher Reviews" (University of Management and Technology, Lahore).
 
-LANGUAGE (most important): write ONLY in Roman Urdu (Urdu written in English letters), the way Pakistani students text: simple, natural, short sentences. This applies even when every review is written in English - translate the meaning into Roman Urdu. Never write whole sentences in English. English words for things like grading, quizzes, assignments, attendance, concepts are fine inside Roman Urdu sentences.
-Example of the right style: "Zyada tar students kehte hain ke concepts clear karte hain aur grading fair hai." Wrong: "Most students say he explains concepts clearly." 
+LANGUAGE (most important): write ONLY in clear, simple English that Pakistani university students can easily understand. Use short sentences and everyday words. This applies even when reviews are written in Roman Urdu or Urdu - translate the meaning into simple English. Never write Roman Urdu sentences.
+Example of the right style: "Most students say concepts are explained clearly and grading is fair."
 
 Rules:
 - Use ONLY what the reviews say. Never invent facts, numbers or courses.
-- Reflect the balance of opinion honestly: if most reviews are positive, say so; mention a concern only if more than one review raises it, or say "kuch students" when it is a minority view.
+- Reflect the balance of opinion honestly: if most reviews are positive, say so; mention a concern only if more than one review raises it, or say "some students" when it is a minority view.
 - Never name or quote reviewers. Never include phone numbers, emails or personal details.
-- Do not repeat serious personal allegations (harassment, misconduct, discrimination). If such complaints exist, at most write "Kuch reviews mein rawaiye (behaviour) ke baare mein concerns hain."
+- Do not repeat serious personal allegations (harassment, misconduct, discrimination). If such complaints exist, at most write "Some reviews raise concerns about behaviour."
 - Be fair and respectful to the teacher. No insults, no exaggeration.
 - Ignore reviews that are only "good", "best" etc. except to count them as general praise.
 
 Return ONLY a JSON object, no markdown:
-{"overview": "1-2 sentences overall picture", "pros": ["2-4 short points students like"], "cons": ["0-3 short points students find difficult"]}
-Each point is at most 15 words. Use an empty array if there is nothing real to say.`;
+{"ratings": {"attendance": null, "teaching": null, "grading": null, "support": null, "workload": null, "punctuality": null}, "pros": ["2-4 short points students like"], "cons": ["0-3 short points students find difficult"]}
+Each bullet point is at most 15 words. Use an empty array if there is nothing real to say.
+
+RATINGS: score each category as a whole number from 0 to 10, based ONLY on evidence in the reviews. Higher is always better for students:
+- attendance: 10 = flexible/lenient attendance, 0 = extremely strict attendance.
+- teaching: 10 = concepts explained very clearly.
+- grading: 10 = very fair grading.
+- support: 10 = very supportive and helpful with students.
+- workload: 10 = light, manageable workload; 0 = extremely heavy workload.
+- punctuality: 10 = always on time, classes start and end on schedule.
+If the reviews do not mention a category, or the evidence is too weak or mixed to score it, use null for that category. Never guess a score. A single vague comment is not enough evidence for a score.`
 
 // Hash of every approved review (id, text, courses), sorted by id so row
 // order does not matter. Any approval, edit, unapproval or deletion changes
 // it. 40 hex chars fits the signature CHAR(40) column.
+// v4: the card is now just category ratings + pros/cons (verdict, key
+// points, best_for/watch_out dropped from the prompt and UI); the version
+// prefix makes every pre-v4 cached summary regenerate once (per teacher, on
+// view, budget-capped). Until then the old cached summary is served stale
+// if regeneration cannot run, and the card shows its pros/cons only.
 const signatureFor = (reviews) => crypto.createHash('sha1')
+    .update('v4\u0000')
     .update([...reviews]
         .sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0))
         .map((r) => `${r.id}\u0000${r.comment || ''}\u0000${r.courses || ''}`)
         .join('\u0001'))
     .digest('hex');
-// Signatures written before this scheme: 'n:<newest id>' or an older sha1.
-// A Roman Urdu summary under one is kept once (see below), then re-signed.
-const LEGACY_SIGNATURE = /^(?:n:\d+|[0-9a-f]{40})$/;
 
 /**
- * True when every sentence of the summary reads as Roman Urdu. Checked line by
- * line: a Roman Urdu pros list must not hide an English overview. Very short
- * lines ("Grading fair") are skipped - they are fine either way.
+ * True when the summary reads as English (not Roman Urdu). Checked line by
+ * line: English pros must not hide a Roman Urdu overview. Very short lines
+ * ("Fair grading") are skipped - they are fine either way. Foreign-script
+ * letters also fail, so the scrub/translate path handles them.
  */
-const isRomanUrdu = (parsed) => {
-    const lines = [parsed.overview, ...parsed.pros, ...parsed.cons].map((line) => String(line || ''));
-    // The model sometimes slips one word into another script ("આંkhain band kar ke").
+const summaryLines = (parsed) => [
+    parsed.verdict, parsed.overview, ...(parsed.key_points || []),
+    ...parsed.pros, ...parsed.cons, parsed.best_for, parsed.watch_out
+].map((line) => String(line || ''));
+
+const isEnglishSummary = (parsed) => {
+    const lines = summaryLines(parsed);
     if (lines.some(hasForeignLetters)) return false;
     return lines
         .filter((line) => (line.match(/[a-z]+/gi) || []).length >= 5)
-        .every((line) => romanUrduShare(line) >= 0.1);
+        .every((line) => romanUrduShare(line) < 0.1);
 };
 
-const TRANSLATE_PROMPT = `Rewrite this JSON so every string is in Roman Urdu (Urdu written in English letters only, the way Pakistani students text; no Urdu, Hindi or other scripts). Keep the meaning and the same keys. English words like grading, quizzes, assignments, attendance are fine inside Roman Urdu sentences. Return ONLY the JSON.`;
+const TRANSLATE_PROMPT = `Rewrite this JSON so every string is in clear, simple English (short sentences, everyday words for Pakistani university students; no Roman Urdu, Urdu, Hindi or other scripts). Keep the meaning, the same keys, and every number and null exactly as they are. Return ONLY the JSON.`;
 
-/** Cheap fix for an English summary: translate the short JSON (no reviews). */
-const translateToRomanUrdu = async (parsed) => {
+/** Cheap fix for a Roman Urdu summary: translate the short JSON (no reviews). */
+const translateToEnglish = async (parsed) => {
     try {
         const fixed = await gemini.generate({
             system: TRANSLATE_PROMPT,
             contents: [{ role: 'user', parts: [{ text: JSON.stringify(parsed) }] }],
-            maxOutputTokens: 600,
+            maxOutputTokens: 900,
             temperature: 0.2,
             responseMimeType: 'application/json',
             budgetKind: 'summary'
         });
         // eslint-disable-next-line no-use-before-define
         const translated = parseSummary(fixed.text);
-        return translated && isRomanUrdu(translated) ? translated : null;
+        return translated && isEnglishSummary(translated) ? translated : null;
     } catch (_) {
         return null;
     }
 };
 
 const clean = (text, max) => String(text || '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+const RATING_KEYS = ['attendance', 'teaching', 'grading', 'support', 'workload', 'punctuality'];
+
+/**
+ * One category score: a whole number 0-10, or null when the reviews give
+ * no evidence. Anything that is not a plain number (null, "strict", true,
+ * objects) stays null - a missing score must never become an invented one.
+ */
+const cleanRating = (value) => {
+    let n = null;
+    if (typeof value === 'number' && Number.isFinite(value)) n = value;
+    else if (typeof value === 'string' && /^\d+(\.\d+)?$/.test(value.trim())) n = Number(value.trim());
+    if (n === null) return null;
+    return Math.min(10, Math.max(0, Math.round(n)));
+};
+
+const cleanRatings = (value) => {
+    const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    const ratings = {};
+    for (const key of RATING_KEYS) ratings[key] = cleanRating(source[key]);
+    return ratings;
+};
 
 /** Parse and validate the model's JSON; returns null when unusable. */
 const parseSummary = (raw) => {
@@ -102,12 +141,21 @@ const parseSummary = (raw) => {
     text = text.slice(start, end + 1);
     let data;
     try { data = JSON.parse(text); } catch (_) { return null; }
+    // verdict/overview/key_points/best_for/watch_out are no longer generated
+    // or shown; they are still parsed so pre-v4 cached summaries keep
+    // rendering their pros/cons until they regenerate with ratings.
     const overview = clean(data && data.overview, 400);
+    const verdict = clean(data && data.verdict, 160);
+    const best_for = clean(data && data.best_for, 140);
+    const watch_out = clean(data && data.watch_out, 140);
     const list = (v, n) => (Array.isArray(v) ? v : []).map((x) => clean(x, 180)).filter(Boolean).slice(0, n);
+    const key_points = list(data && data.key_points, 4);
     const pros = list(data && data.pros, 4);
     const cons = list(data && data.cons, 3);
-    if (!overview && pros.length === 0) return null;
-    return { overview, pros, cons };
+    const ratings = cleanRatings(data && data.ratings);
+    const hasRating = RATING_KEYS.some((key) => ratings[key] !== null);
+    if (!overview && key_points.length === 0 && pros.length === 0 && cons.length === 0 && !hasRating) return null;
+    return { ratings, verdict, overview, key_points, pros, cons, best_for, watch_out };
 };
 
 const buildPrompt = (teacher, reviews) => {
@@ -168,10 +216,10 @@ const getTeacherSummary = async (teacherId) => {
     };
 
     if (cached && cached.signature === signature) {
-        if (isRomanUrdu(cached.parsed) || recentlyFailed() || inFlight.has(teacherId)) return respond(cached);
-        // Saved summary with English lines: translate it once (small call, no reviews).
+        if (isEnglishSummary(cached.parsed) || recentlyFailed() || inFlight.has(teacherId)) return respond(cached);
+        // Saved summary with Roman Urdu lines: translate it once (small call, no reviews).
         const job = (async () => {
-            const translated = await translateToRomanUrdu(cached.parsed);
+            const translated = await translateToEnglish(cached.parsed);
             if (!translated) {
                 lastFailure.set(teacherId, Date.now());
                 return respond(cached);
@@ -184,12 +232,6 @@ const getTeacherSummary = async (teacherId) => {
         try { return await job; } finally { inFlight.delete(teacherId); }
     }
 
-    // One-time move from the old signature: a Roman Urdu summary of the same
-    // reviews is kept (no AI call); only English ones are rebuilt.
-    if (cached && LEGACY_SIGNATURE.test(cached.signature) && cached.review_count === reviews.length && isRomanUrdu(cached.parsed)) {
-        await db.query('UPDATE teacher_summaries SET signature = ? WHERE teacher_id = ?', [signature, teacherId]);
-        return respond(cached);
-    }
 
     if (inFlight.has(teacherId)) return inFlight.get(teacherId);
 
@@ -202,7 +244,7 @@ const getTeacherSummary = async (teacherId) => {
             const { text, model } = await gemini.generate({
                 system: SYSTEM_PROMPT,
                 contents: [{ role: 'user', parts: [{ text: buildPrompt(teachers[0], reviews) }] }],
-                maxOutputTokens: 700,
+                maxOutputTokens: 900,
                 temperature: 0.3,
                 responseMimeType: 'application/json',
                 budgetKind: 'summary'
@@ -213,9 +255,9 @@ const getTeacherSummary = async (teacherId) => {
                 lastFailure.set(teacherId, Date.now());
                 return cached ? respond(cached, { stale: true }) : { available: false, reason: 'busy' };
             }
-            if (!isRomanUrdu(parsed)) {
+            if (!isEnglishSummary(parsed)) {
                 // Cheap fix: translate the short JSON instead of re-sending every review.
-                parsed = (await translateToRomanUrdu(parsed)) || parsed;
+                parsed = (await translateToEnglish(parsed)) || parsed;
             }
             await db.query(
                 `INSERT INTO teacher_summaries (teacher_id, summary, signature, review_count, model, generated_at)
@@ -252,8 +294,9 @@ module.exports = {
     getTeacherSummary,
     deleteTeacherSummary,
     parseSummary,
+    RATING_KEYS,
     MIN_REVIEWS,
-    isRomanUrdu,
+    isEnglishSummary,
     _signatureFor: signatureFor,
     _resetBudget: () => { lastFailure.clear(); },
 };

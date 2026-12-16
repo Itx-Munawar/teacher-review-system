@@ -6,9 +6,10 @@ const { SKIP, resetDatabase, dbQuery, startServer, createClient, createAdminAndL
 const { startFakeGemini } = require('../testing/fakeGemini');
 
 const SUMMARY_JSON = (overview) => JSON.stringify({
+    ratings: { attendance: 4, teaching: 9, grading: 8, support: null, workload: 5, punctuality: null },
     overview,
-    pros: ['Concepts clear karte hain', 'Grading fair hai'],
-    cons: ['Attendance strict hai']
+    pros: ['Explains concepts clearly', 'Fair grading'],
+    cons: ['Strict attendance']
 });
 
 describe('review extras, summaries, analytics and errors', { skip: SKIP }, () => {
@@ -163,13 +164,14 @@ describe('review extras, summaries, analytics and errors', { skip: SKIP }, () =>
         });
 
         it('generates once, then serves the cached summary', async () => {
-            fake.queue.push({ status: 200, text: SUMMARY_JSON('Zyada tar students khush hain.') });
+            fake.queue.push({ status: 200, text: SUMMARY_JSON('Most students are happy.') });
             const c = createClient(server.baseUrl);
             const first = await c.get(`/api/teachers/${waqar}/summary`);
             assert.equal(first.status, 200, first.text);
             assert.equal(first.body.available, true);
-            assert.equal(first.body.overview, 'Zyada tar students khush hain.');
-            assert.deepEqual(first.body.pros, ['Concepts clear karte hain', 'Grading fair hai']);
+            assert.equal(first.body.overview, 'Most students are happy.');
+            assert.deepEqual(first.body.ratings, { attendance: 4, teaching: 9, grading: 8, support: null, workload: 5, punctuality: null });
+            assert.deepEqual(first.body.pros, ['Explains concepts clearly', 'Fair grading']);
             assert.equal(first.body.review_count, 4);
             assert.match(first.headers.get('cache-control'), /max-age=300/);
 
@@ -180,10 +182,10 @@ describe('review extras, summaries, analytics and errors', { skip: SKIP }, () =>
             assert.match(prompt, /Explains calculus clearly/);
             assert.doesNotMatch(prompt, /PENDING-SECRET/, 'pending reviews never reach the model');
             assert.doesNotMatch(prompt, /SecretReviewer/, 'reviewer names never reach the model');
-            assert.match(call.body.systemInstruction.parts[0].text, /Roman Urdu/);
+            assert.match(call.body.systemInstruction.parts[0].text, /simple English/);
 
             const second = await c.get(`/api/teachers/${waqar}/summary`);
-            assert.equal(second.body.overview, 'Zyada tar students khush hain.');
+            assert.equal(second.body.overview, 'Most students are happy.');
             assert.equal(fake.calls.length, 1, 'cached: no second model call');
         });
 
@@ -192,13 +194,13 @@ describe('review extras, summaries, analytics and errors', { skip: SKIP }, () =>
             // review invalidates the saved summary (removed/edited text must
             // not live on in the AI summary).
             await dbQuery("UPDATE reviews SET comment = CONCAT(comment, ' Edited later with more words.') WHERE teacher_id = ? AND is_approved = 1 ORDER BY id LIMIT 1", [waqar]);
-            fake.queue.push({ status: 200, text: SUMMARY_JSON('Edit ke baad ka khulasa.') });
+            fake.queue.push({ status: 200, text: SUMMARY_JSON('Summary after the edit.') });
             const res = await createClient(server.baseUrl).get(`/api/teachers/${waqar}/summary`);
-            assert.equal(res.body.overview, 'Edit ke baad ka khulasa.');
+            assert.equal(res.body.overview, 'Summary after the edit.');
             assert.equal(res.body.stale, undefined);
             assert.equal(fake.calls.length, 1, 'one regeneration call');
             const again = await createClient(server.baseUrl).get(`/api/teachers/${waqar}/summary`);
-            assert.equal(again.body.overview, 'Edit ke baad ka khulasa.');
+            assert.equal(again.body.overview, 'Summary after the edit.');
             assert.equal(fake.calls.length, 1, 'then cached again');
         });
 
@@ -225,56 +227,53 @@ describe('review extras, summaries, analytics and errors', { skip: SKIP }, () =>
             assert.equal(fake.calls.length, 0, 'failure back-off: no immediate retry');
 
             await new Promise((r) => setTimeout(r, 1600));
-            fake.queue.push({ status: 200, text: SUMMARY_JSON('Naya khulasa.') });
+            fake.queue.push({ status: 200, text: SUMMARY_JSON('A fresh summary.') });
             const fresh = await createClient(server.baseUrl).get(`/api/teachers/${waqar}/summary`);
-            assert.equal(fresh.body.overview, 'Naya khulasa.');
+            assert.equal(fresh.body.overview, 'A fresh summary.');
             assert.equal(fresh.body.review_count, 5);
             assert.equal(fresh.body.stale, undefined);
             assert.equal(fake.calls.length, 1);
         });
 
-        it('translates an English summary to Roman Urdu with a small second call', async () => {
+        it('translates a Roman Urdu summary to English with a small second call', async () => {
             const [{ id: hira }] = await dbQuery("SELECT id FROM teachers WHERE name = 'Kinza Translate'");
             fake.queue.push(
-                // Roman Urdu points but an English overview still counts as English.
-                { status: 200, text: JSON.stringify({ overview: 'Most students say she explains concepts clearly.', pros: ['Concepts achay se samjhati hain aur lectures clear hain'], cons: [] }) },
-                { status: 200, text: JSON.stringify({ overview: 'Zyada tar students kehte hain ke concepts clear karti hain.', pros: ['Lectures clear hoti hain'], cons: [] }) }
+                // English points but a Roman Urdu overview still counts as Roman Urdu.
+                { status: 200, text: JSON.stringify({ overview: 'Zyada tar students kehte hain ke concepts clear karti hain aur grading fair hai.', key_points: [], pros: ['Explains concepts clearly in lectures'], cons: [] }) },
+                { status: 200, text: JSON.stringify({ overview: 'Most students say she explains concepts clearly and grades fairly.', key_points: ['Lectures are clear'], pros: ['Lectures are clear'], cons: [] }) }
             );
             const res = await createClient(server.baseUrl).get(`/api/teachers/${hira}/summary`);
-            assert.equal(res.body.overview, 'Zyada tar students kehte hain ke concepts clear karti hain.');
+            assert.equal(res.body.overview, 'Most students say she explains concepts clearly and grades fairly.');
             assert.equal(fake.calls.length, 2);
             const second = JSON.stringify(fake.calls[1].body.contents);
-            assert.match(second, /Most students say/);
+            assert.match(second, /Zyada tar students/);
             assert.doesNotMatch(second, /Kinza review/, 'the translation call does not resend the reviews');
         });
 
-        it('keeps old Roman Urdu summaries without an AI call, rebuilds old English ones', async () => {
+        it('regenerates pre-v4 cached summaries, translates saved Roman Urdu once', async () => {
             const [{ id: hira }] = await dbQuery("SELECT id FROM teachers WHERE name = 'Kinza Translate'");
             const legacy = 'a'.repeat(40);
+            // Old signature (pre-v4 cache): regenerates with ratings.
             await dbQuery('UPDATE teacher_summaries SET signature = ? WHERE teacher_id = ?', [legacy, hira]);
-            const kept = await createClient(server.baseUrl).get(`/api/teachers/${hira}/summary`);
-            assert.equal(kept.body.overview, 'Zyada tar students kehte hain ke concepts clear karti hain.');
-            assert.equal(fake.calls.length, 0);
-            const [row] = await dbQuery('SELECT signature FROM teacher_summaries WHERE teacher_id = ?', [hira]);
-            assert.match(row.signature, /^[0-9a-f]{40}$/, 're-signed with the content hash');
-
-            await dbQuery('UPDATE teacher_summaries SET signature = ?, summary = ? WHERE teacher_id = ?',
-                [legacy, JSON.stringify({ overview: 'Students appreciate the teacher a lot.', pros: ['Kind'], cons: [] }), hira]);
-            fake.queue.push({ status: 200, text: SUMMARY_JSON('Students bohat khush hain.') });
+            fake.queue.push({ status: 200, text: SUMMARY_JSON('Most students are happy with her teaching.') });
             const rebuilt = await createClient(server.baseUrl).get(`/api/teachers/${hira}/summary`);
-            assert.equal(rebuilt.body.overview, 'Students bohat khush hain.');
+            assert.equal(rebuilt.body.overview, 'Most students are happy with her teaching.');
             assert.equal(fake.calls.length, 1);
-            // A saved (current) summary with an English line is translated once.
+            const [row] = await dbQuery('SELECT signature FROM teacher_summaries WHERE teacher_id = ?', [hira]);
+            assert.match(row.signature, /^[0-9a-f]{40}$/, 're-signed with the v4 content hash');
+            assert.notEqual(row.signature, legacy);
+
+            // A saved (current-signature) summary with a Roman Urdu line is translated once.
             fake.calls.length = 0;
             await dbQuery('UPDATE teacher_summaries SET summary = ? WHERE teacher_id = ?',
-                [JSON.stringify({ overview: 'Students generally like her friendly nature a lot.', pros: ['Concepts achay se samjhati hain aur grading fair hai'], cons: [] }), hira]);
-            fake.queue.push({ status: 200, text: JSON.stringify({ overview: 'Students ko in ka friendly andaaz bohat pasand hai.', pros: ['Concepts achay se samjhati hain aur grading fair hai'], cons: [] }) });
+                [JSON.stringify({ overview: 'Students ko in ka friendly andaaz bohat pasand hai aur parhai achi hai.', key_points: [], pros: ['Friendly nature'], cons: [] }), hira]);
+            fake.queue.push({ status: 200, text: JSON.stringify({ overview: 'Students really like her friendly nature and good teaching.', key_points: ['Friendly nature'], pros: ['Friendly nature'], cons: [] }) });
             const fixed = await createClient(server.baseUrl).get(`/api/teachers/${hira}/summary`);
-            assert.equal(fixed.body.overview, 'Students ko in ka friendly andaaz bohat pasand hai.');
+            assert.equal(fixed.body.overview, 'Students really like her friendly nature and good teaching.');
             assert.equal(fake.calls.length, 1);
             assert.doesNotMatch(JSON.stringify(fake.calls[0].body.contents), /Kinza review/, 'translation does not resend reviews');
             const again = await createClient(server.baseUrl).get(`/api/teachers/${hira}/summary`);
-            assert.equal(again.body.overview, 'Students ko in ka friendly andaaz bohat pasand hai.');
+            assert.equal(again.body.overview, 'Students really like her friendly nature and good teaching.');
             assert.equal(fake.calls.length, 1, 'saved after translating');
         });
 

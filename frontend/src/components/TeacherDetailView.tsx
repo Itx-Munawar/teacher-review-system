@@ -275,7 +275,7 @@ const TeacherDetailView: React.FC<TeacherDetailViewProps> = ({
                 {reviewSuccess && <div className="success-message">{reviewSuccess}</div>}
                 {reviewError && <div className="error-message">{reviewError}</div>}
 
-                <div className="reviews-section">
+                <div className="reviews-section" id="student-reviews">
                     <div className="section-head reviews-head">
                         <h2>Student reviews</h2>
                         <span className="section-pill">

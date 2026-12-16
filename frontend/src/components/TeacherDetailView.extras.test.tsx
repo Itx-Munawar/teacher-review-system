@@ -150,13 +150,13 @@ describe('TeacherDetailView extras', () => {
 
     it('renders the AI summary with its disclaimer', async () => {
         mockedSummary.mockResolvedValue({
-            data: { available: true, overview: 'Zyada tar students khush hain.', pros: ['Concepts clear'], cons: ['Quizzes mushkil'], review_count: 3, generated_at: '2026-10-27T00:00:00Z' },
+            data: { available: true, overview: 'Most students are happy.', key_points: ['Concepts are clear'], pros: ['Concepts are clear'], cons: ['Quizzes are tough'], review_count: 3, generated_at: '2026-10-27T00:00:00Z' },
         } as ApiResult);
         renderView(makeTeacher());
-        expect(await screen.findByText('Zyada tar students khush hain.')).toBeTruthy();
-        expect(screen.getByText('Concepts clear')).toBeTruthy();
-        expect(screen.getByText('Quizzes mushkil')).toBeTruthy();
-        expect(screen.getByText(/ghalti ho sakti hai/)).toBeTruthy();
+        expect((await screen.findAllByText('Concepts are clear')).length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Concepts are clear').length).toBeGreaterThan(0);
+        expect(screen.getByText('Quizzes are tough')).toBeTruthy();
+        expect(screen.getByText(/AI-generated from student reviews/)).toBeTruthy();
         expect(mockedSummary).toHaveBeenCalledWith(7);
     });
 

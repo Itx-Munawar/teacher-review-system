@@ -10057,10 +10057,10 @@ body {
 .teacher-detail .ai-summary {
     position: relative;
     margin: 0 0 24px;
-    padding: 20px;
+    padding: 18px 20px;
     border: 1px solid #cacdd5;
     border-radius: var(--tp-radius);
-    background: #ffffff;
+    background: linear-gradient(180deg, #fbfcff 0%, #ffffff 120px);
     box-shadow: var(--tp-shadow);
     overflow: hidden;
 }
@@ -10070,52 +10070,111 @@ body {
     position: absolute;
     inset: 0 0 auto 0;
     height: 3px;
-    background: #244082;
+    background: linear-gradient(90deg, #244082, #b98a2f);
 }
 
 .teacher-detail .ai-summary-head {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin: 0 0 12px;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    margin: 0 0 14px;
     color: var(--tp-ink);
 }
 
 .ai-summary-icon {
     display: inline-grid;
     place-items: center;
+    flex: 0 0 auto;
     width: 30px;
     height: 30px;
     border-radius: 9px;
-    background: #e8ecf6;
-    color: #244082;
+    background: linear-gradient(135deg, #244082, #3a5cb0);
+    color: #ffffff;
+    box-shadow: 0 6px 14px -8px rgba(36, 64, 130, 0.7);
 }
 
 .ai-summary-title {
+    margin-right: auto;
     color: var(--tp-ink);
     font-size: 1rem;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: 0;
+    line-height: 1.25;
     text-transform: none;
 }
 
-.teacher-detail .ai-summary-badge {
-    margin-left: auto;
+.teacher-detail .ai-summary-chip {
+    display: inline-flex;
+    align-items: center;
     padding: 4px 10px;
-    border: 1px solid #cacdd5;
+    border: 1px solid var(--tp-line);
     border-radius: 999px;
-    background: var(--tp-gold-tint);
-    color: var(--tp-gold-deep);
+    background: #ffffff;
+    color: var(--tp-muted);
     font-size: 0.75rem;
     font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
 }
 
-.teacher-detail .ai-summary-overview {
-    margin: 0 0 16px;
+/* Category ratings: label, slim bar, score. Rows with no review evidence
+   are not rendered at all. */
+.teacher-detail .ai-summary-ratings {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px 28px;
+    margin: 0 0 14px;
+    padding: 0;
+    list-style: none;
+}
+
+@media (min-width: 720px) {
+    .teacher-detail .ai-summary-ratings {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+.ai-summary-rating {
+    display: grid;
+    grid-template-columns: minmax(118px, auto) 1fr 38px;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+}
+
+.ai-summary-rating-label {
+    color: var(--tp-text);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.ai-summary-rating-bar {
+    display: block;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--tp-line-soft, #e8eaf0);
+    overflow: hidden;
+}
+
+.ai-summary-rating-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: #b98a2f;
+}
+
+.ai-summary-rating-fill.is-good { background: #34a47a; }
+.ai-summary-rating-fill.is-mid { background: #e39b4a; }
+.ai-summary-rating-fill.is-low { background: #d45d5d; }
+
+.ai-summary-rating-score {
     color: var(--tp-ink);
-    font-size: 1.0625rem;
-    font-weight: 500;
-    line-height: 1.6;
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
 }
 
 .teacher-detail .ai-summary-lists {
@@ -10123,6 +10182,7 @@ body {
     grid-template-columns: 1fr;
     gap: 12px;
     margin: 0 0 14px;
+    align-items: stretch;
 }
 
 @media (min-width: 720px) {
@@ -10132,6 +10192,7 @@ body {
 }
 
 .ai-summary-box {
+    height: 100%;
     padding: 14px 16px;
     border: 1px solid;
     border-radius: 12px;
@@ -10151,9 +10212,9 @@ body {
     display: flex;
     align-items: center;
     gap: 6px;
-    margin: 0 0 8px;
+    margin: 0 0 10px;
     font-size: 0.8125rem;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: 0.005em;
     text-transform: none;
 }
@@ -10161,40 +10222,61 @@ body {
 .teacher-detail .ai-summary-label-pro { color: var(--tp-pro); }
 .teacher-detail .ai-summary-label-con { color: var(--tp-con); }
 
+.ai-summary-count {
+    margin-left: auto;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.75);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
 .teacher-detail .ai-summary-box ul {
     display: grid;
-    gap: 6px;
+    gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
 .teacher-detail .ai-summary-box li {
-    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
     margin: 0;
-    padding-left: 20px;
     color: var(--tp-text);
     font-size: 0.9375rem;
     line-height: 1.5;
 }
 
-.teacher-detail .ai-summary-box li::before {
-    content: '';
-    position: absolute;
-    left: 2px;
-    top: 0.5em;
-    width: 8px;
-    height: 8px;
+.ai-summary-mark {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
     border-radius: 50%;
+    color: #ffffff;
 }
 
-.teacher-detail .ai-summary-box-pro li::before { background: #34A47A; }
-.teacher-detail .ai-summary-box-con li::before { background: #E39B4A; }
+.ai-summary-mark-pro { background: #34A47A; }
+.ai-summary-mark-con { background: #E39B4A; }
+
+.ai-summary-foot {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--tp-line-soft);
+}
 
 .teacher-detail .ai-summary-note {
     display: flex;
     align-items: flex-start;
     gap: 6px;
+    flex: 1 1 260px;
     margin: 0;
     color: var(--tp-muted);
     font-size: 0.8125rem;
@@ -10206,8 +10288,35 @@ body {
     margin-top: 2px;
 }
 
+.ai-summary-reviews-link {
+    flex: 0 0 auto;
+    padding: 6px 14px;
+    border: 1px solid var(--tp-gold);
+    border-radius: 999px;
+    color: var(--tp-gold-deep);
+    font-size: 0.8125rem;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.ai-summary-reviews-link:hover,
+.ai-summary-reviews-link:focus-visible {
+    background: var(--tp-gold-tint);
+}
+
 .teacher-detail .ai-summary-loading .ai-summary-skeleton {
     border-radius: 8px;
+}
+
+.teacher-detail .ai-summary-skeleton-box {
+    height: 96px;
+    margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .teacher-detail .ai-summary-skeleton {
+        animation: none;
+    }
 }
 
 /* ---- filter + sort toolbar ---- */

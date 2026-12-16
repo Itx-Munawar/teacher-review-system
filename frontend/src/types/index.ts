@@ -36,9 +36,23 @@ export interface CourseCount {
     count: number;
 }
 
+/**
+ * Category scores (0-10, higher is better for students) derived by the AI
+ * from the reviews. Null = reviews do not mention that category; the card
+ * hides the row instead of inventing a score.
+ */
+export interface TeacherSummaryRatings {
+    attendance: number | null;
+    teaching: number | null;
+    grading: number | null;
+    support: number | null;
+    workload: number | null;
+    punctuality: number | null;
+}
+
 /** GET /api/teachers/:id/summary */
 export type TeacherSummary =
-    | { available: true; overview: string; pros: string[]; cons: string[]; review_count: number; generated_at: string; stale?: boolean }
+    | { available: true; ratings?: Partial<TeacherSummaryRatings>; verdict?: string; overview: string; key_points?: string[]; pros: string[]; cons: string[]; best_for?: string; watch_out?: string; review_count: number; generated_at: string; stale?: boolean }
     | { available: false; reason: 'disabled' | 'few_reviews' | 'busy' | 'not_found'; min_reviews?: number };
 
 /** A moderator-approved reply shown under a review. */

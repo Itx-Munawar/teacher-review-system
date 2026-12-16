@@ -788,7 +788,7 @@ const helpfulVote = (add) => async (req, res) => {
 router.post('/api/reviews/:id/helpful', csrfValidate, voteLimiter, helpfulVote(true));
 router.delete('/api/reviews/:id/helpful', csrfValidate, voteLimiter, helpfulVote(false));
 
-// GET /api/teachers/:id/summary - AI summary of the approved reviews (Roman Urdu)
+// GET /api/teachers/:id/summary - AI summary of the approved reviews (simple English, bullet key points)
 router.get('/api/teachers/:id/summary', summaryLimiter, async (req, res) => {
     try {
         const teacherId = Number.parseInt(req.params.id, 10);

@@ -510,12 +510,17 @@ const withoutForeignScript = (parsed) => {
     if (!parsed) return parsed;
     const scrub = (text) => String(text || '').split(/\s+/).filter((word) => !hasForeignLetters(word)).join(' ').trim();
     const keep = (list) => (Array.isArray(list) ? list : []).filter((line) => !hasForeignLetters(line));
-    return {
+    const out = {
         ...parsed,
         overview: hasForeignLetters(parsed.overview) ? scrub(parsed.overview) : parsed.overview,
         pros: keep(parsed.pros),
         cons: keep(parsed.cons)
     };
+    if ('key_points' in parsed) out.key_points = keep(parsed.key_points);
+    for (const field of ['verdict', 'best_for', 'watch_out']) {
+        if (field in parsed) out[field] = hasForeignLetters(parsed[field]) ? scrub(parsed[field]) : parsed[field];
+    }
+    return out;
 };
 
 module.exports = {
