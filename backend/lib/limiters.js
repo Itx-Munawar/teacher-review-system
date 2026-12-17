@@ -114,8 +114,147 @@ const summaryLimiter = rateLimit({
     message: { error: 'Too many summary requests. Please try again later.' }
 });
 
+// ---------------------------------------------------------------------------
+// Submission ceilings (spam caps)
+//
+// The per-15-minute limiters above bound bursts from one visitor, but a
+// patient spammer (or a botnet rotating addresses) could still queue
+// hundreds of pending reviews/questions a day for a moderator to wade
+// through. These ceilings bound the total damage:
+//
+//   - per visitor per day   (SUBMISSION_IP_DAILY_MAX,      default 20)
+//   - per connecting address per day, coarse like the paired limiters
+//     above so forged X-Forwarded-For values cannot rotate past it
+//                           (SUBMISSION_CONNECTING_DAILY_MAX, default 500;
+//                            generous because Vercel egress addresses are
+//                            shared by many students)
+//   - site-wide per hour    (SUBMISSION_SITE_HOURLY_MAX,   default 200)
+//
+// Reviews, questions and answers share one budget: they all land in the
+// same moderation queue. A cap of 0 disables that ceiling. Windows are
+// fixed (UTC day / hour) and counters live in memory, so a restart or a
+// Render sleep-wake resets them — acceptable for a spam ceiling (the
+// 15-minute limiters reset the same way), and it keeps this free of any
+// schema change. Attempts that pass CSRF and the burst limiters count,
+// including ones later rejected as duplicates/invalid: probing is spam
+// too, and counting only successes would let a flooder retry for free.
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+// Bound the key maps even if every other ceiling is disabled and an
+// attacker rotates keys all day: oldest entries are dropped first.
+const MAX_TRACKED_KEYS = 50000;
+
+const envCap = (env, name, fallback) => {
+    const n = parseInt(env[name], 10);
+    return Number.isFinite(n) && n >= 0 ? Math.min(n, 1000000) : fallback;
+};
+
+const submissionLimitsFromEnv = (env = process.env) => ({
+    perIpDaily: envCap(env, 'SUBMISSION_IP_DAILY_MAX', 20),
+    connectingDaily: envCap(env, 'SUBMISSION_CONNECTING_DAILY_MAX', 500),
+    siteHourly: envCap(env, 'SUBMISSION_SITE_HOURLY_MAX', 200)
+});
+
+/**
+ * Pure counter behind the middleware, exported for tests.
+ * tryConsume({ ipKey, connectingKey }, limits, nowMs) either counts one
+ * submission against every enabled ceiling and returns { allowed: true },
+ * or counts nothing and returns { allowed: false, scope, retryAfterSeconds }
+ * where scope is 'ip' | 'connecting' | 'site'. Checking all ceilings
+ * before incrementing any means a site-wide block does not burn a
+ * student's daily budget (and vice versa).
+ */
+const createSubmissionCounter = () => {
+    let dayWindow = -1;
+    let hourWindow = -1;
+    let perIp = new Map();
+    let perConnecting = new Map();
+    let siteCount = 0;
+
+    const prune = (map) => {
+        while (map.size > MAX_TRACKED_KEYS) {
+            map.delete(map.keys().next().value);
+        }
+    };
+
+    const tryConsume = ({ ipKey, connectingKey: connecting }, limits, nowMs = Date.now()) => {
+        const day = Math.floor(nowMs / DAY_MS);
+        const hour = Math.floor(nowMs / HOUR_MS);
+        if (day !== dayWindow) {
+            dayWindow = day;
+            perIp = new Map();
+            perConnecting = new Map();
+        }
+        if (hour !== hourWindow) {
+            hourWindow = hour;
+            siteCount = 0;
+        }
+        const retryAfterDay = Math.max(1, Math.ceil(((day + 1) * DAY_MS - nowMs) / 1000));
+        const retryAfterHour = Math.max(1, Math.ceil(((hour + 1) * HOUR_MS - nowMs) / 1000));
+
+        if (limits.perIpDaily > 0 && (perIp.get(ipKey) || 0) >= limits.perIpDaily) {
+            return { allowed: false, scope: 'ip', retryAfterSeconds: retryAfterDay };
+        }
+        if (limits.connectingDaily > 0 && (perConnecting.get(connecting) || 0) >= limits.connectingDaily) {
+            return { allowed: false, scope: 'connecting', retryAfterSeconds: retryAfterDay };
+        }
+        if (limits.siteHourly > 0 && siteCount >= limits.siteHourly) {
+            return { allowed: false, scope: 'site', retryAfterSeconds: retryAfterHour };
+        }
+
+        if (limits.perIpDaily > 0) {
+            perIp.set(ipKey, (perIp.get(ipKey) || 0) + 1);
+            prune(perIp);
+        }
+        if (limits.connectingDaily > 0) {
+            perConnecting.set(connecting, (perConnecting.get(connecting) || 0) + 1);
+            prune(perConnecting);
+        }
+        if (limits.siteHourly > 0) siteCount += 1;
+        return { allowed: true, scope: null, retryAfterSeconds: 0 };
+    };
+
+    return { tryConsume };
+};
+
+const submissionCounter = createSubmissionCounter();
+
+const submissionCapMessage = (scope, limits) => {
+    if (scope === 'ip') {
+        return `You have reached today's limit of ${limits.perIpDaily} submissions. Please try again tomorrow.`;
+    }
+    if (scope === 'connecting') {
+        return 'Too many submissions from your network today. Please try again tomorrow.';
+    }
+    return 'We are receiving a lot of submissions right now. Please try again in a little while.';
+};
+
+/**
+ * Express middleware enforcing the ceilings above. Runs after CSRF and
+ * the per-endpoint burst limiter, so forged cross-site posts and burst
+ * floods never spend the daily/hourly budget. Limits are read from the
+ * environment per request (same pattern as lib/aiBudget.js).
+ */
+const submissionCap = (req, res, next) => {
+    const limits = submissionLimitsFromEnv();
+    const result = submissionCounter.tryConsume(
+        { ipKey: clientKey(req), connectingKey: connectingKey(req) },
+        limits
+    );
+    if (result.allowed) return next();
+    res.set('Retry-After', String(result.retryAfterSeconds));
+    return res.status(429).json({
+        error: submissionCapMessage(result.scope, limits),
+        code: 'SUBMISSION_LIMIT'
+    });
+};
+
 module.exports = {
     rateLimit,
+    submissionCap,
+    submissionLimitsFromEnv,
+    createSubmissionCounter,
     reviewLimiter,
     loginLimiter,
     searchLimiter,

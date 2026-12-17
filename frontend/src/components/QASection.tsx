@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { getTeacherQuestions, submitQuestion, submitAnswer, Question } from '../services/api';
 import Icon from './Icon';
-import EmptyState from './EmptyState';
 import { formatDate } from '../utils/dates';
 
 interface QASectionProps {
@@ -81,15 +80,24 @@ const QASection: React.FC<QASectionProps> = ({ teacherId, teacherName }) => {
         }
     };
 
+    // Until at least one question has an answer, the section stays a compact
+    // "Ask a question" entry: a list of unanswered questions (or an empty
+    // state) reads as a dead end and pushes the reviews around. The
+    // questions themselves are untouched — they appear, with the ask form,
+    // as soon as one is answered. Loading and load-error keep their own
+    // states below.
+    const hasAnswered = questions.some((q) => q.answers && q.answers.length > 0);
+    const collapsed = !loading && !hasAnswered && !(loadError && questions.length === 0);
+
     return (
-        <div className="qa-section">
+        <div className={`qa-section${collapsed ? ' qa-section-compact' : ''}`}>
             <div className="qa-header">
                 <h3>
                     <Icon name="message-square" size={20} className="qa-header-icon" />
                     <span>Ask about {teacherName}</span>
                 </h3>
                 {!showAskForm ? (
-                    <button type="button" onClick={() => setShowAskForm(true)} className="btn-write-review qa-ask-btn">
+                    <button type="button" onClick={() => setShowAskForm(true)} className="btn-write-review qa-ask-btn" aria-expanded={showAskForm}>
                         <Icon name="plus" size={16} />
                         <span>Ask a question</span>
                     </button>
@@ -137,13 +145,17 @@ const QASection: React.FC<QASectionProps> = ({ teacherId, teacherName }) => {
                 <div className="error-message" role="alert">
                     {loadError} <button type="button" onClick={loadQuestions} className="retry-btn">Retry</button>
                 </div>
-            ) : questions.length === 0 ? (
-                <EmptyState
-                    icon="help"
-                    title="No questions yet"
-                    message="Ask the first question about this teacher."
-                    compact
-                />
+            ) : collapsed ? (
+                <>
+                {loadError && (
+                    <div className="error-message" role="alert">
+                        {loadError} <button type="button" onClick={loadQuestions} className="retry-btn">Retry</button>
+                    </div>
+                )}
+                {questions.length === 0 && !showAskForm && (
+                    <p className="qa-compact-note"><strong>No questions yet</strong> — ask the first question about this teacher.</p>
+                )}
+                </>
             ) : (
                 <>
                 {loadError && (

@@ -3,11 +3,13 @@ import Icon from './Icon';
 import Avatar from './Avatar';
 import LazySection from './LazySection';
 import QASection from './QASection';
+import ReviewSharePrompt from './ReviewSharePrompt';
 import AiSummary from './AiSummary';
 import { StarRating, TeacherRatingLine } from './StarRating';
 import { replyToReview, voteHelpful } from '../services/api';
 import { extractCourses } from '../utils/courses';
 import { SITE_URL } from '../utils/siteUrl';
+import { copyText } from '../utils/clipboard';
 import { formatDate, formatMonth, relativeDate } from '../utils/dates';
 import type { TeacherDetail, Teacher, Review, ReviewReply, ReviewQuery } from '../types';
 
@@ -15,6 +17,8 @@ interface TeacherDetailViewProps {
     selectedTeacher: TeacherDetail;
     relatedTeachers: Teacher[];
     reviewSuccess?: string;
+    /** Clears the success state when the share prompt is dismissed. */
+    onDismissReviewSuccess?: () => void;
     reviewError?: string;
     onShowReviewForm: () => void;
     onClearSelectedTeacher: () => void;
@@ -30,32 +34,6 @@ interface TeacherDetailViewProps {
     reviewQueryLoading?: boolean;
 }
 
-/** Copy text, falling back to a hidden textarea where the Clipboard API is missing. */
-const copyText = async (text: string): Promise<boolean> => {
-    try {
-        if (navigator.clipboard && window.isSecureContext) {
-            await navigator.clipboard.writeText(text);
-            return true;
-        }
-    } catch {
-        // fall through to the legacy path
-    }
-    try {
-        const el = document.createElement('textarea');
-        el.value = text;
-        el.setAttribute('readonly', '');
-        el.style.position = 'fixed';
-        el.style.opacity = '0';
-        document.body.appendChild(el);
-        el.select();
-        const ok = document.execCommand('copy');
-        document.body.removeChild(el);
-        return ok;
-    } catch {
-        return false;
-    }
-};
-
 const isAnonymousName = (name?: string | null) => !name || name.trim().toLowerCase() === 'anonymous';
 
 const REPLY_MIN = 2;
@@ -66,6 +44,7 @@ const TeacherDetailView: React.FC<TeacherDetailViewProps> = ({
     selectedTeacher,
     relatedTeachers,
     reviewSuccess,
+    onDismissReviewSuccess,
     reviewError,
     onShowReviewForm,
     onClearSelectedTeacher,
@@ -298,7 +277,15 @@ const TeacherDetailView: React.FC<TeacherDetailViewProps> = ({
                     </div>
                 </header>
 
-                {reviewSuccess && <div className="success-message">{reviewSuccess}</div>}
+                {reviewSuccess && (
+                    <ReviewSharePrompt
+                        key={`${selectedTeacher.id}:${reviewSuccess}`}
+                        teacherId={selectedTeacher.id}
+                        teacherName={selectedTeacher.name}
+                        message={reviewSuccess}
+                        onDismiss={onDismissReviewSuccess}
+                    />
+                )}
                 {reviewError && <div className="error-message">{reviewError}</div>}
 
                 <div className="reviews-section" id="student-reviews">

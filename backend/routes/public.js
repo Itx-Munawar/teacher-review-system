@@ -7,11 +7,12 @@ const db = require('../db');
 // without spending the visitor's own review/question budget.
 const { csrfValidate } = require('../csrf');
 const { body, validationResult } = require('express-validator');
-const { detectFlaggedText, moderationFlagFor } = require('../contentFilter');
+const { detectFlaggedText, detectContactInfo, moderationFlagFor } = require('../contentFilter');
 const state = require('../state');
 const { clampInt } = require('../lib/validation');
 const { parseCookies } = require('../lib/cookies');
-const { reviewLimiter, searchLimiter, questionLimiter, replyLimiter, voteLimiter, trackLimiter, clientErrorLimiter, summaryLimiter } = require('../lib/limiters');
+const { reviewLimiter, searchLimiter, questionLimiter, replyLimiter, voteLimiter, trackLimiter, clientErrorLimiter, summaryLimiter, submissionCap } = require('../lib/limiters');
+const { rankTeachers } = require('../lib/searchRank');
 const { recordSearchGap } = require('../lib/searchGaps');
 const { getCached, setCache, invalidateCache } = require('../lib/cache');
 const { normalizeReviewText } = require('../lib/content');
@@ -23,6 +24,7 @@ const analytics = require('../lib/analytics');
 const { recordError, isIgnored } = require('../lib/errorTracker');
 const { hasAdminSession } = require('../lib/auth');
 const { parseStarRating, aggregateSelect, normalizeAggregates, normalizeReviewRatings } = require('../lib/ratings');
+const { notDeleted } = require('../lib/softDelete');
 
 const router = express.Router();
 
@@ -95,7 +97,7 @@ router.get('/api/teachers', async (req, res) => {
             // Find teachers who have been reviewed for this course (exact or partial match)
             clauses.push(`t.id IN (
                 SELECT DISTINCT r.teacher_id FROM reviews r
-                WHERE r.is_approved = 1 AND r.courses IS NOT NULL
+                WHERE r.is_approved = 1 AND ${notDeleted('r')} AND r.courses IS NOT NULL
                 AND LOWER(r.courses) LIKE LOWER(?)
             )`);
             params.push(`%${course}%`);
@@ -104,8 +106,8 @@ router.get('/api/teachers', async (req, res) => {
 
         const query = `
             SELECT t.*,
-                   (SELECT COUNT(*) FROM reviews r WHERE r.teacher_id = t.id AND r.is_approved = 1) as review_count,
-                   ${aggregateSelect('t', state.starRatingsReady)}
+                   (SELECT COUNT(*) FROM reviews r WHERE r.teacher_id = t.id AND r.is_approved = 1 AND ${notDeleted('r')}) as review_count,
+                   ${aggregateSelect('t', state.starRatingsReady, state.reviewDeletedAtReady)}
             FROM teachers t
             ${whereClause}
             ORDER BY ${orderBy}
@@ -166,8 +168,8 @@ router.get('/api/stats', async (req, res) => {
                 SELECT
                     (SELECT COUNT(*) FROM teachers) AS teachers,
                     (SELECT COUNT(DISTINCT department) FROM teachers) AS departments,
-                    (SELECT COUNT(*) FROM reviews WHERE is_approved = 1) AS reviews,
-                    (SELECT COUNT(DISTINCT teacher_id) FROM reviews WHERE is_approved = 1) AS reviewed_teachers
+                    (SELECT COUNT(*) FROM reviews WHERE is_approved = 1 AND ${notDeleted()}) AS reviews,
+                    (SELECT COUNT(DISTINCT teacher_id) FROM reviews WHERE is_approved = 1 AND ${notDeleted()}) AS reviewed_teachers
             `);
             stats = {
                 teachers: Number(row.teachers) || 0,
@@ -185,14 +187,17 @@ router.get('/api/stats', async (req, res) => {
     }
 });
 
-// GET /api/teachers/search - search all teachers (no pagination)
-// Supports: ?q=<term>&limit=N (limit used for autocomplete)
-// Fuzzy matching: exact, prefix, substring, SOUNDEX (typo-tolerant), word-order tolerant
+// GET /api/teachers/search - search all teachers
+// Supports: ?q=<term>&limit=N (limit used for autocomplete; default 50, max 100)
+// Ranking (lib/searchRank.js): exact name > name prefix > word prefix >
+// substring > fuzzy typo match above a similarity threshold > department.
+// Junk queries ("zzzzqq") match nothing instead of returning SOUNDEX
+// neighbours, and ties break on review_count.
 router.get('/api/teachers/search', searchLimiter, async (req, res) => {
     try {
         const searchTerm = req.query.q;
-        const limit = clampInt(req.query.limit, 0, 0, 50);
-        if (!searchTerm || searchTerm.trim() === '') {
+        const limit = clampInt(req.query.limit, 50, 1, 100);
+        if (typeof searchTerm !== 'string' || searchTerm.trim() === '') {
             return res.json([]);
         }
 
@@ -200,49 +205,51 @@ router.get('/api/teachers/search', searchLimiter, async (req, res) => {
         if (term.length > 100) {
             return res.status(400).json({ error: 'Search term is too long' });
         }
-        // LIKE wildcards are user input, not syntax: unescaped, q=_ matches
-        // every teacher and q=% returns the whole table. MySQL's default escape
-        // character is backslash, so doubling it is enough.
-        const like = term.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-        // Per-word SOUNDEX: MySQL's SOUNDEX truncates to 4 chars over the whole
-        // string, so a multi-word name shifts the code. Compare first/last word
-        // of the name against first/last word of the query so "Muhamad" matches
-        // "Muhammad Ali".
-        const [teachers] = await db.query(`
-            SELECT t.*,
-                   (SELECT COUNT(*) FROM reviews r WHERE r.teacher_id = t.id AND r.is_approved = 1) as review_count,
-                   ${aggregateSelect('t', state.starRatingsReady)},
-                   CASE
-                       WHEN t.name = ? THEN 0
-                       WHEN t.name LIKE ? THEN 1
-                       WHEN t.name LIKE ? THEN 2
-                       WHEN SOUNDEX(SUBSTRING_INDEX(t.name, ' ', 1)) = SOUNDEX(SUBSTRING_INDEX(?, ' ', 1)) THEN 3
-                       WHEN SOUNDEX(SUBSTRING_INDEX(t.name, ' ', -1)) = SOUNDEX(SUBSTRING_INDEX(?, ' ', -1)) THEN 3
-                       WHEN t.department LIKE ? THEN 4
-                       ELSE 5
-                   END as match_rank
+
+        // Rank over lightweight candidates (the faculty list is small);
+        // the expensive per-teacher aggregates are loaded only for the
+        // page of winners below. LIKE wildcards in the query are just
+        // punctuation to the ranker, so q=% / q=_ match nothing.
+        const [candidates] = await db.query(`
+            SELECT t.id, t.name, t.department,
+                   COUNT(r.id) as review_count
             FROM teachers t
-            WHERE t.name = ?
-               OR t.name LIKE ?
-               OR t.name LIKE ?
-               OR SOUNDEX(SUBSTRING_INDEX(t.name, ' ', 1)) = SOUNDEX(SUBSTRING_INDEX(?, ' ', 1))
-               OR SOUNDEX(SUBSTRING_INDEX(t.name, ' ', -1)) = SOUNDEX(SUBSTRING_INDEX(?, ' ', -1))
-               OR t.department LIKE ?
-            ORDER BY match_rank, t.name
-            ${limit > 0 ? 'LIMIT ?' : ''}
-        `, [
-            term, `${like}%`, `%${like}%`, term, term, `%${like}%`,
-            term, `${like}%`, `%${like}%`, term, term, `%${like}%`,
-            ...(limit > 0 ? [limit] : [])
-        ]);
+            LEFT JOIN reviews r ON r.teacher_id = t.id AND r.is_approved = 1 AND ${notDeleted('r')}
+            GROUP BY t.id, t.name, t.department
+        `);
+        const ranked = rankTeachers(term, candidates, limit);
 
         // Zero-result searches are content-gap signals (see search_gaps).
-        if (teachers.length === 0 && state.searchGapsReady) {
+        if (ranked.length === 0 && state.searchGapsReady) {
             recordSearchGap(term);
         }
         if (!analytics.isBot(req.get('user-agent'))) {
-            analytics.trackSearch(term, teachers.length);
+            analytics.trackSearch(term, ranked.length);
         }
+        if (ranked.length === 0) {
+            res.set('Cache-Control', 'public, max-age=120');
+            return res.json([]);
+        }
+
+        const ids = ranked.map((t) => t.id);
+        const [rows] = await db.query(`
+            SELECT t.*,
+                   (SELECT COUNT(*) FROM reviews r WHERE r.teacher_id = t.id AND r.is_approved = 1 AND ${notDeleted('r')}) as review_count,
+                   ${aggregateSelect('t', state.starRatingsReady, state.reviewDeletedAtReady)}
+            FROM teachers t
+            WHERE t.id IN (${ids.map(() => '?').join(', ')})
+        `, ids);
+        const byId = new Map(rows.map((row) => [row.id, row]));
+        // Restore rank order (IN does not preserve it) and re-attach the
+        // match_rank the API has always sent.
+        const teachers = ranked
+            .map((t) => {
+                const row = byId.get(t.id);
+                if (!row) return null;
+                row.match_rank = t.match_rank;
+                return row;
+            })
+            .filter(Boolean);
 
         teachers.forEach(normalizeAggregates);
         res.set('Cache-Control', 'public, max-age=120');
@@ -274,7 +281,7 @@ router.get('/api/teachers/:id', async (req, res) => {
 
         // Get teacher
         const [teachers] = await db.query(
-            `SELECT t.*, ${aggregateSelect('t', state.starRatingsReady)} FROM teachers t WHERE t.id = ?`,
+            `SELECT t.*, ${aggregateSelect('t', state.starRatingsReady, state.reviewDeletedAtReady)} FROM teachers t WHERE t.id = ?`,
             [teacherId]
         );
         if (teachers.length > 0) normalizeAggregates(teachers[0]);
@@ -293,7 +300,7 @@ router.get('/api/teachers/:id', async (req, res) => {
         const [reviews] = await db.query(
             `SELECT r.id, r.teacher_id, r.comment, r.user_name, r.courses, r.is_approved, r.created_at${state.reviewVotesReady ? ', r.helpful_count' : ''}${state.starRatingsReady ? ', r.quality_rating, r.attendance_rating, r.grading_rating' : ', NULL AS quality_rating, NULL AS attendance_rating, NULL AS grading_rating'}
              FROM reviews r
-             WHERE r.teacher_id = ? AND r.is_approved = 1${courseWhere}
+             WHERE r.teacher_id = ? AND r.is_approved = 1 AND ${notDeleted('r')}${courseWhere}
              ORDER BY ${orderBy}
              LIMIT ? OFFSET ?`,
             [teacherId, ...courseParams, reviewLimit, reviewOffset]
@@ -301,20 +308,20 @@ router.get('/api/teachers/:id', async (req, res) => {
 
         // Total for the current filter (drives pagination) and the overall total.
         const [countData] = await db.query(
-            `SELECT COUNT(*) as total FROM reviews r WHERE r.teacher_id = ? AND r.is_approved = 1${courseWhere}`,
+            `SELECT COUNT(*) as total FROM reviews r WHERE r.teacher_id = ? AND r.is_approved = 1 AND ${notDeleted('r')}${courseWhere}`,
             [teacherId, ...courseParams]
         );
         const totalReviews = countData[0].total || 0;
         let allReviews = totalReviews;
         if (reviewCourse) {
-            const [allCount] = await db.query('SELECT COUNT(*) as total FROM reviews WHERE teacher_id = ? AND is_approved = 1', [teacherId]);
+            const [allCount] = await db.query(`SELECT COUNT(*) as total FROM reviews WHERE teacher_id = ? AND is_approved = 1 AND ${notDeleted()}`, [teacherId]);
             allReviews = allCount[0].total || 0;
         }
 
         // Course chips: every course mentioned across ALL approved reviews,
         // not just the loaded page, with how many reviews mention it.
         const [courseRows] = await db.query(
-            "SELECT courses FROM reviews WHERE teacher_id = ? AND is_approved = 1 AND courses IS NOT NULL AND courses <> ''",
+            `SELECT courses FROM reviews WHERE teacher_id = ? AND is_approved = 1 AND ${notDeleted()} AND courses IS NOT NULL AND courses <> ''`,
             [teacherId]
         );
         const courseMap = new Map();
@@ -402,8 +409,8 @@ router.get('/api/teachers/:id/related', async (req, res) => {
 
         const [related] = await db.query(`
             SELECT t.id, t.name, t.department, t.image_url,
-                   (SELECT COUNT(*) FROM reviews r WHERE r.teacher_id = t.id AND r.is_approved = 1) as review_count,
-                   ${aggregateSelect('t', state.starRatingsReady)}
+                   (SELECT COUNT(*) FROM reviews r WHERE r.teacher_id = t.id AND r.is_approved = 1 AND ${notDeleted('r')}) as review_count,
+                   ${aggregateSelect('t', state.starRatingsReady, state.reviewDeletedAtReady)}
             FROM teachers t
             WHERE t.department = ? AND t.id != ?
             ORDER BY t.name
@@ -556,7 +563,7 @@ router.get('/api/questions', async (req, res) => {
 });
 
 // POST /api/questions - ask a question about a teacher
-router.post('/api/questions', csrfValidate, questionLimiter, [
+router.post('/api/questions', csrfValidate, questionLimiter, submissionCap, [
     body('teacher_id').isInt({ min: 1 }).withMessage('Invalid teacher ID'),
     body('question').isLength({ min: 3, max: 500 }).withMessage('Question must be 3-500 characters')
 ], async (req, res) => {
@@ -571,10 +578,23 @@ router.post('/api/questions', csrfValidate, questionLimiter, [
 
         // Moderation-first: every question starts pending (is_approved=0)
         // and only becomes public once an admin approves it in the panel.
-        const [result] = await db.query(
-            `INSERT INTO questions (teacher_id, question, is_approved) VALUES (?, ?, ?)`,
-            [teacher_id, sanitizedQuestion, 0]
-        );
+        // Profanity/contact details (links, phone, CNIC) never auto-reject;
+        // the pending queue is where a moderator decides. The triage flag
+        // persists in questions.moderation_flag once that column exists
+        // (boot DDL); before then it is only logged, as before.
+        const questionFlag = moderationFlagFor(sanitizedQuestion);
+        const [result] = state.qaModerationColumnReady
+            ? await db.query(
+                'INSERT INTO questions (teacher_id, question, is_approved, moderation_flag) VALUES (?, ?, ?, ?)',
+                [teacher_id, sanitizedQuestion, 0, questionFlag]
+            )
+            : await db.query(
+                'INSERT INTO questions (teacher_id, question, is_approved) VALUES (?, ?, ?)',
+                [teacher_id, sanitizedQuestion, 0]
+            );
+        if (questionFlag) {
+            console.log(`🛡️ Question ${result.insertId} queued with moderation flag=${questionFlag}`);
+        }
 
         res.json({
             success: true,
@@ -589,7 +609,7 @@ router.post('/api/questions', csrfValidate, questionLimiter, [
 });
 
 // POST /api/questions/:id/answers - answer an existing question
-router.post('/api/questions/:id/answers', csrfValidate, questionLimiter, [
+router.post('/api/questions/:id/answers', csrfValidate, questionLimiter, submissionCap, [
     body('answer').isLength({ min: 1, max: 500 }).withMessage('Answer must be 1-500 characters')
 ], async (req, res) => {
     const errors = validationResult(req);
@@ -607,10 +627,21 @@ router.post('/api/questions/:id/answers', csrfValidate, questionLimiter, [
 
         // Moderation-first: every answer starts pending (is_approved=0)
         // and only becomes public once an admin approves it in the panel.
-        const [result] = await db.query(
-            `INSERT INTO question_answers (question_id, answer, is_approved) VALUES (?, ?, ?)`,
-            [questionId, sanitizedAnswer, 0]
-        );
+        // Same flagging as questions: persisted when the column exists,
+        // never auto-rejected.
+        const answerFlag = moderationFlagFor(sanitizedAnswer);
+        const [result] = state.qaModerationColumnReady
+            ? await db.query(
+                'INSERT INTO question_answers (question_id, answer, is_approved, moderation_flag) VALUES (?, ?, ?, ?)',
+                [questionId, sanitizedAnswer, 0, answerFlag]
+            )
+            : await db.query(
+                'INSERT INTO question_answers (question_id, answer, is_approved) VALUES (?, ?, ?)',
+                [questionId, sanitizedAnswer, 0]
+            );
+        if (answerFlag) {
+            console.log(`🛡️ Answer ${result.insertId} queued with moderation flag=${answerFlag}`);
+        }
 
         res.json({
             success: true,
@@ -625,7 +656,7 @@ router.post('/api/questions/:id/answers', csrfValidate, questionLimiter, [
 });
 
 // POST /api/reviews - submit a new review
-router.post('/api/reviews', csrfValidate, reviewLimiter, [
+router.post('/api/reviews', csrfValidate, reviewLimiter, submissionCap, [
     body('teacher_id').isInt({ min: 1 }).withMessage('Invalid teacher ID'),
     // Short reviews ("Very good", "Best sir") are allowed; a moderator reads
     // every review anyway. Bare "ok"/"bad" (under REVIEW_MIN_CHARS) are not.
@@ -678,7 +709,7 @@ router.post('/api/reviews', csrfValidate, reviewLimiter, [
         // always spam, whether from a double-tap or a copied review. Comparing
         // normalised text catches "best teacher" vs "Best Teacher!!".
         const [existing] = await db.query(
-            'SELECT id, comment FROM reviews WHERE teacher_id = ? ORDER BY id DESC LIMIT 200',
+            `SELECT id, comment FROM reviews WHERE teacher_id = ? AND ${notDeleted()} ORDER BY id DESC LIMIT 200`,
             [teacher_id]
         );
         const duplicate = existing.find((row) => normalizeReviewText(row.comment) === normalizedComment);
@@ -692,7 +723,8 @@ router.post('/api/reviews', csrfValidate, reviewLimiter, [
         // Triage flag: sensitive allegations must be seen by a human first.
         // Every review starts pending, so this never blocks or auto-publishes.
         const reviewFlag = moderationFlagFor(`${sanitizedComment} ${courseList.join(' ')}`)
-            || (detectFlaggedText(sanitizedName).flagged ? 'profanity' : null);
+            || (detectFlaggedText(sanitizedName).flagged ? 'profanity'
+                : detectContactInfo(sanitizedName).flagged ? 'contact-info' : null);
 
         const columns = ['teacher_id', 'comment', 'user_name', 'courses', 'is_approved'];
         const values = [teacher_id, sanitizedComment, sanitizedName, sanitizedCourses, 0];
@@ -748,7 +780,7 @@ router.post('/api/reviews/:id/replies', csrfValidate, replyLimiter, [
         if (!Number.isInteger(reviewId) || reviewId < 1) {
             return res.status(400).json({ error: 'Invalid review ID' });
         }
-        const [reviews] = await db.query('SELECT id FROM reviews WHERE id = ? AND is_approved = 1', [reviewId]);
+        const [reviews] = await db.query(`SELECT id FROM reviews WHERE id = ? AND is_approved = 1 AND ${notDeleted()}`, [reviewId]);
         if (reviews.length === 0) return res.status(404).json({ error: 'Review not found' });
 
         const reply = req.body.reply.replace(/[ \t]+/g, ' ').slice(0, REPLY_MAX_CHARS);
@@ -765,7 +797,9 @@ router.post('/api/reviews/:id/replies', csrfValidate, replyLimiter, [
             return res.status(409).json({ error: 'This reply has already been submitted.', code: 'DUPLICATE_REPLY' });
         }
 
-        const flag = moderationFlagFor(reply) || (detectFlaggedText(userName).flagged ? 'profanity' : null);
+        const flag = moderationFlagFor(reply)
+            || (detectFlaggedText(userName).flagged ? 'profanity'
+                : detectContactInfo(userName).flagged ? 'contact-info' : null);
         const [result] = await db.query(
             'INSERT INTO review_replies (review_id, reply, user_name, is_approved, moderation_flag) VALUES (?, ?, ?, 0, ?)',
             [reviewId, reply, userName, flag]
@@ -790,18 +824,19 @@ const helpfulVote = (add) => async (req, res) => {
     try {
         const reviewId = Number.parseInt(req.params.id, 10);
         if (!Number.isInteger(reviewId) || reviewId < 1) return res.status(400).json({ error: 'Invalid review ID' });
-        const [reviews] = await db.query('SELECT id FROM reviews WHERE id = ? AND is_approved = 1', [reviewId]);
+        const [reviews] = await db.query(`SELECT id FROM reviews WHERE id = ? AND is_approved = 1 AND ${notDeleted()}`, [reviewId]);
         if (reviews.length === 0) return res.status(404).json({ error: 'Review not found' });
 
         const voterHash = ensureVoterId(req, res);
         if (add) {
             const [result] = await db.query('INSERT IGNORE INTO review_votes (review_id, voter_hash) VALUES (?, ?)', [reviewId, voterHash]);
-            if (result.affectedRows > 0) await db.query('UPDATE reviews SET helpful_count = helpful_count + 1 WHERE id = ?', [reviewId]);
+            if (result.affectedRows > 0) await db.query(`UPDATE reviews SET helpful_count = helpful_count + 1 WHERE id = ? AND ${notDeleted()}`, [reviewId]);
         } else {
             const [result] = await db.query('DELETE FROM review_votes WHERE review_id = ? AND voter_hash = ?', [reviewId, voterHash]);
-            if (result.affectedRows > 0) await db.query('UPDATE reviews SET helpful_count = GREATEST(helpful_count, 1) - 1 WHERE id = ?', [reviewId]);
+            if (result.affectedRows > 0) await db.query(`UPDATE reviews SET helpful_count = GREATEST(helpful_count, 1) - 1 WHERE id = ? AND ${notDeleted()}`, [reviewId]);
         }
-        const [[row]] = await db.query('SELECT helpful_count FROM reviews WHERE id = ?', [reviewId]);
+        const [[row]] = await db.query(`SELECT helpful_count FROM reviews WHERE id = ? AND ${notDeleted()}`, [reviewId]);
+        if (!row) return res.status(404).json({ error: 'Review not found' });
         res.json({ success: true, voted: add, helpful_count: Number(row.helpful_count) || 0 });
     } catch (error) {
         console.error('Error saving helpful vote:', error);

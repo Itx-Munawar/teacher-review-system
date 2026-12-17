@@ -1,3 +1,6 @@
+/** Triage marker written by the content filter; only admins see it. */
+export type ModerationFlag = 'sensitive' | 'bias' | 'profanity' | 'contact-info' | null;
+
 export interface Teacher {
     id: number;
     name: string;
@@ -21,7 +24,7 @@ export interface Review {
     courses?: string;
     created_at: string;
     /** Triage marker written by the content filter; only admins see it. */
-    moderation_flag?: 'sensitive' | 'bias' | 'profanity' | null;
+    moderation_flag?: ModerationFlag;
     /** Approved replies (public teacher-detail payloads). */
     replies?: ReviewReply[];
     /** "Helpful" votes and whether this browser cast one. */
@@ -103,7 +106,12 @@ export interface AdminReview {
     is_approved: boolean | number;
     created_at: string;
     /** Triage marker written by the content filter. */
-    moderation_flag?: 'sensitive' | 'bias' | 'profanity' | null;
+    moderation_flag?: ModerationFlag;
+    /** Set only in the Deleted reviews view (soft-deleted, restorable). */
+    deleted_at?: string | null;
+    quality_rating?: number | null;
+    attendance_rating?: number | null;
+    grading_rating?: number | null;
 }
 
 export interface AdminQuestion {
@@ -114,7 +122,8 @@ export interface AdminQuestion {
     answer_count: number;
     is_approved: number;
     created_at: string;
-    answers?: { id: number; question_id: number; answer: string; is_approved: number; created_at: string }[];
+    moderation_flag?: ModerationFlag;
+    answers?: { id: number; question_id: number; answer: string; is_approved: number; created_at: string; moderation_flag?: ModerationFlag }[];
 }
 
 export interface AdminTeacherReview extends Review {
@@ -150,7 +159,7 @@ export interface AdminReply {
     user_name: string;
     /** MySQL returns 0/1. */
     is_approved: boolean | number;
-    moderation_flag?: 'sensitive' | 'bias' | 'profanity' | null;
+    moderation_flag?: ModerationFlag;
     created_at: string;
     /** Null if the parent review no longer exists. */
     review_comment: string | null;
@@ -165,6 +174,8 @@ export interface AdminStats {
     total_reviews: number;
     reviews_last_week: number;
     pending_reviews?: number;
+    /** Soft-deleted reviews that can still be restored. */
+    deleted_reviews?: number;
     pending_replies?: number;
     /** Unresolved entries in the Errors tab. */
     open_errors?: number;

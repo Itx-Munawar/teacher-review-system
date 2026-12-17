@@ -2,7 +2,10 @@
  * contentFilter.js — context-aware word filtering for user-submitted text.
  *
  * Uses the `compromise` NLP library for tokenization and part-of-speech (POS)
- * tagging, plus a lexicon of English and Roman-Urdu profanity/abuse terms.
+ * tagging, plus lexicons of English, Roman-Urdu and Urdu-script
+ * profanity/abuse terms. Contact details (URLs, emails, PK phone numbers,
+ * CNIC-like numbers) are detected separately by detectContactInfo() and
+ * only ever attach a moderation flag — they never auto-reject a post.
  *
  * How context is used:
  *  - Whole-term matching (compromise's own tokenizer), never substring
@@ -60,6 +63,90 @@ const RU_CONTEXTUAL = new Set([
     'bakwas', 'chawal', 'pagal', 'nalayak', 'gadha',
     'bewakoof', 'bekoof', 'bewaqoof', 'bekauf'
 ]);
+
+// Urdu-script abuse — the same register as the Roman-Urdu lists above,
+// written the way students actually type it. Whole-word matching only
+// (see detectUrduScript), so a term buried inside a longer innocent word
+// never hits. Deliberately excluded: words with a common innocent sense
+// in a review (سالا brother-in-law, دلال broker, چور in course content),
+// which would queue clean posts for no gain.
+const URDU_TERMS = [
+    // Strong, mirroring RU_STRONG
+    'بہن چود', 'بھین چود', 'بہنچود', 'مادر چود', 'مادرچود', 'ماں چود',
+    'چوتیا', 'چوتیے', 'چوت', 'گانڈو', 'گانڈ', 'رنڈی', 'لنڈ', 'پھدی',
+    'حرامی', 'حرامزادہ', 'حرامزادے', 'حرامزادی', 'بھڑوا', 'چھنال',
+    'بھوسڑی', 'بھوسڑی کے', 'کتا', 'کتے', 'کتی', 'کتیا',
+    'سور', 'خنزیر', 'بیغیرت', 'بے غیرت',
+    // Mild insults, mirroring RU_CONTEXTUAL
+    'کمینہ', 'کمینے', 'کمینی', 'بکواس', 'پاگل', 'نالائق',
+    'گدھا', 'گدھے', 'بے وقوف', 'بیوقوف', 'بےوقوف', 'ذلیل', 'لعنتی', 'لعنت'
+];
+
+// Spelling variants students mix freely: Arabic vs Urdu yeh/kaf, do-chashmi
+// vs gol he (بھین/بہن, گدھا/گدہا), hamza forms, optional diacritics,
+// tatweel stretching and ZWNJ joins (بے‌وقوف). Normalizing both the
+// lexicon and the input the same way folds all of those together.
+const normalizeUrdu = (s) => String(s || '')
+    .replace(/[\u064B-\u065F\u0670\u0640\u200C\u200D]/g, '') // diacritics, tatweel, ZWNJ/ZWJ
+    .replace(/[يىئ]/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[ةھ]/g, 'ہ')
+    .replace(/[آأإ]/g, 'ا')
+    .replace(/ؤ/g, 'و');
+
+const URDU_SINGLE = new Set();
+const URDU_PHRASES = new Set();
+// Normalized form -> lexicon spelling, so match metadata reads گدھا,
+// not the folded گدہا the comparison actually used.
+const URDU_LABEL = new Map();
+for (const term of URDU_TERMS) {
+    const normalized = normalizeUrdu(term);
+    if (!URDU_LABEL.has(normalized)) URDU_LABEL.set(normalized, term);
+    if (normalized.includes(' ')) {
+        URDU_PHRASES.add(normalized);
+        // "بہن چود" typed without the space (or with a ZWNJ, stripped
+        // above) is one token: بہنچود.
+        const joined = normalized.replace(/ /g, '');
+        URDU_SINGLE.add(joined);
+        if (!URDU_LABEL.has(joined)) URDU_LABEL.set(joined, term);
+    } else {
+        URDU_SINGLE.add(normalized);
+    }
+}
+
+/**
+ * Detect Urdu-script abuse by whole-word matching over normalized tokens.
+ * Adjacent token pairs are also checked so two-word terms match however
+ * they are spaced. Returns match descriptors like detectFlaggedText's.
+ */
+const detectUrduScript = (text) => {
+    const found = [];
+    if (!text || typeof text !== 'string') return found;
+    const tokens = normalizeUrdu(text).match(/[\p{L}]+/gu) || [];
+    const seen = new Set();
+    const push = (entry, token) => {
+        if (seen.has(entry)) return;
+        seen.add(entry);
+        found.push({ token, entry, kind: 'urdu-script', tags: [] });
+    };
+    // Candidate spellings of one token: as typed, repeated-letter
+    // collapse (کتااا), and without the oblique plural وں (حرامیوں).
+    const candidatesOf = (token) => [
+        token,
+        token.replace(/(.)\1{2,}/g, '$1'),
+        token.replace(/وں$/, '')
+    ];
+    tokens.forEach((token, i) => {
+        for (const cand of candidatesOf(token)) {
+            if (URDU_SINGLE.has(cand)) { push(URDU_LABEL.get(cand) || cand, token); break; }
+        }
+        if (i + 1 < tokens.length) {
+            const pair = `${token} ${tokens[i + 1]}`;
+            if (URDU_PHRASES.has(pair)) push(URDU_LABEL.get(pair) || pair, pair);
+        }
+    });
+    return found;
+};
 
 // POS tags that indicate a proper noun / name / place — exempt only for
 // English contextual entries.
@@ -240,7 +327,88 @@ const detectFlaggedText = (text) => {
     }
     flushRun();
 
+    // 4. Urdu-script terms. The English tagger cannot tokenize these, so
+    //    they are matched on the raw text by whole word (detectUrduScript).
+    for (const m of detectUrduScript(text)) {
+        pushMatch(m, m.token, m.tags);
+    }
+
     return { flagged: matches.length > 0, matches };
+};
+
+// ---------------------------------------------------------------------------
+// Contact-detail / spam-link detection
+// ---------------------------------------------------------------------------
+// A review carrying a WhatsApp number, a CNIC or a link is usually spam or
+// a privacy leak, but occasionally a student pastes the course group link
+// in good faith. So this never rejects: moderationFlagFor() turns it into
+// a 'contact-info' triage flag and the post waits in the pending queue
+// (where every review/question already waits) for a human to decide.
+
+// Urdu/Arabic-Indic and fullwidth digits are how numbers get typed in
+// Urdu text (۰۳۰۰…); fold them to ASCII before pattern matching.
+const foldDigits = (s) => String(s || '').replace(/[\u0660-\u0669\u06F0-\u06F9\uFF10-\uFF19]/g, (ch) => {
+    const code = ch.codePointAt(0);
+    if (code >= 0xFF10) return String(code - 0xFF10);
+    if (code >= 0x06F0) return String(code - 0x06F0);
+    return String(code - 0x0660);
+});
+
+const CNIC_PATTERNS = [
+    /(?<!\d)\d{5}-\d{7}-\d(?!\d)/, // 35202-1234567-1
+    /(?<!\d)\d{5} \d{7} \d(?!\d)/, // spaced the same way
+    /(?<!\d)[1-7]\d{12}(?!\d)/ // 13 digits run together, province digit first
+];
+
+const PHONE_PATTERNS = [
+    // PK mobile: 0300-1234567, 0300 123 4567, 03001234567,
+    // +92 300 1234567, 00923001234567, 92-300-1234567
+    /(?<!\d)(?:\+92|0092|92|0)[\s.-]?3\d{2}[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/,
+    // PK landline needs a separator (042-35781234, 021 3456 7890) so a
+    // bare run of digits is not mistaken for one.
+    /(?<!\d)0\d{2,3}[\s.-]\d{6,8}(?!\d)/,
+    /(?<!\d)0\d{2,3}[\s.-]\d{3,4}[\s.-]\d{4}(?!\d)/,
+    /(?<!\d)(?:\+92|0092)[\s.-]?[2-9]\d{1,2}[\s.-]?\d{7,8}(?!\d)/,
+    // Any other international number written with its country code.
+    /\+\d{7,15}(?!\d)/,
+    /\+\d{1,3}(?:[\s.-]\d{2,4}){2,3}(?!\d)/
+];
+
+const EMAIL_PATTERN = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/i;
+
+const URL_PATTERNS = [
+    /\b(?:https?:\/\/|www\.)[^\s]+/i,
+    // Bare domains, including the shorteners spam actually uses. The TLD
+    // list is what keeps "node.js", "file.pdf" and "e.g. this" clean.
+    /(?<![\w@.-])(?:[a-z0-9-]+\.)+(?:com|net|org|edu|gov|pk|io|me|co|info|xyz|top|site|online|link|gg|tv|biz|store|shop|app|dev|ly|cc|ws|mobi|name|pro|asia)(?:\/[^\s]*)?/i,
+    // "example dot com" spelled out to dodge the pattern above.
+    /\b[a-z0-9-]+\s+dot\s+(?:com|net|org|pk|io|me|co|xyz|top|site|online|link)\b/i
+];
+
+/**
+ * Detect contact details / links in one text.
+ * @returns {{flagged: boolean, kinds: Array<'url'|'email'|'phone'|'cnic'>}}
+ */
+const detectContactInfo = (text) => {
+    const kinds = new Set();
+    if (!text || typeof text !== 'string' || text.trim() === '') {
+        return { flagged: false, kinds: [] };
+    }
+    const digitText = foldDigits(text);
+    if (CNIC_PATTERNS.some((re) => re.test(digitText))) kinds.add('cnic');
+    // A CNIC's middle block can look landline-ish once dashes move around;
+    // it is already reported, so do not double-report it as a phone.
+    if (!kinds.has('cnic') && PHONE_PATTERNS.some((re) => re.test(digitText))) kinds.add('phone');
+
+    // Emails first, then remove them so their domain is not also a "url".
+    let rest = text;
+    if (EMAIL_PATTERN.test(text)) {
+        kinds.add('email');
+        rest = text.replace(new RegExp(EMAIL_PATTERN.source, 'gi'), ' ');
+    }
+    if (URL_PATTERNS.some((re) => re.test(rest))) kinds.add('url');
+
+    return { flagged: kinds.size > 0, kinds: [...kinds] };
 };
 
 // ---------------------------------------------------------------------------
@@ -344,10 +512,12 @@ const detectSensitiveAllegation = (text) => {
 
 /**
  * Triage flag stored on a review so the admin queue can sort by risk.
- * Priority: sensitive > bias > profanity > none.
+ * Priority: sensitive > bias > profanity > contact-info > none.
+ * 'contact-info' (URL/email/phone/CNIC) is last: it is the most likely
+ * to be innocent, but it still waits for a human instead of publishing.
  *
  * @param {string} text
- * @returns {'sensitive'|'bias'|'profanity'|null}
+ * @returns {'sensitive'|'bias'|'profanity'|'contact-info'|null}
  */
 const moderationFlagFor = (text) => {
     if (detectSensitiveAllegation(text).sensitive) return 'sensitive';
@@ -358,6 +528,7 @@ const moderationFlagFor = (text) => {
     if (hasGender && hasBias) return 'bias';
 
     if (detectFlaggedText(text).flagged) return 'profanity';
+    if (detectContactInfo(text).flagged) return 'contact-info';
     return null;
 };
 
@@ -388,7 +559,10 @@ const parseCourseList = (raw) => {
  * or pending reviews are never auto-approved, and re-running is safe.
  *
  * @param {{query: Function}} db mysql2 promise pool (or a compatible mock)
- * @param {{dryRun?: boolean}} options preview without updating anything
+ * @param {{dryRun?: boolean, excludeDeleted?: boolean}} options preview
+ *        without updating anything; excludeDeleted skips soft-deleted
+ *        reviews (reviews.deleted_at) entirely - they are already hidden
+ *        and must not be re-queued behind the admin's back.
  * @returns {Promise<{scanned: number, toQueue: number, alreadyQueued: number,
  *                    flaggedIds: number[], dryRun: boolean}>}
  */
@@ -399,12 +573,12 @@ const SWEEP_BATCH_SIZE = 500;
 
 const yieldToEventLoop = () => new Promise((resolve) => setImmediate(resolve));
 
-const forEachRowBatch = async (db, columns, table, onRow) => {
+const forEachRowBatch = async (db, columns, table, onRow, extraWhere = '') => {
     let lastId = 0;
     let scanned = 0;
     for (;;) {
         const [rows] = await db.query(
-            `SELECT id, ${columns} FROM ${table} WHERE id > ? ORDER BY id ASC LIMIT ?`,
+            `SELECT id, ${columns} FROM ${table} WHERE id > ?${extraWhere} ORDER BY id ASC LIMIT ?`,
             [lastId, SWEEP_BATCH_SIZE]
         );
         if (rows.length === 0) break;
@@ -417,7 +591,7 @@ const forEachRowBatch = async (db, columns, table, onRow) => {
     return scanned;
 };
 
-const sweepExistingReviews = async (db, { dryRun = false } = {}) => {
+const sweepExistingReviews = async (db, { dryRun = false, excludeDeleted = false } = {}) => {
     const toQueueIds = [];
     let alreadyQueued = 0;
 
@@ -427,14 +601,18 @@ const sweepExistingReviews = async (db, { dryRun = false } = {}) => {
         'reviews',
         (row) => {
             const fields = [row.comment, row.user_name, ...parseCourseList(row.courses)];
-            const flagged = fields.some((value) => detectFlaggedText(String(value)).flagged);
+            // Contact details queue too: an approved review that turns out
+            // to carry a phone number/CNIC/link goes back to a moderator.
+            const flagged = fields.some((value) => detectFlaggedText(String(value)).flagged
+                || detectContactInfo(String(value)).flagged);
             if (!flagged) return;
             if (Number(row.is_approved) === 0) {
                 alreadyQueued += 1;
                 return;
             }
             toQueueIds.push(row.id);
-        }
+        },
+        excludeDeleted ? ' AND deleted_at IS NULL' : ''
     );
 
     if (!dryRun && toQueueIds.length > 0) {
@@ -443,7 +621,7 @@ const sweepExistingReviews = async (db, { dryRun = false } = {}) => {
             const chunk = toQueueIds.slice(i, i + CHUNK);
             const placeholders = chunk.map(() => '?').join(',');
             await db.query(
-                `UPDATE reviews SET is_approved = 0 WHERE id IN (${placeholders})`,
+                `UPDATE reviews SET is_approved = 0 WHERE id IN (${placeholders})${excludeDeleted ? ' AND deleted_at IS NULL' : ''}`,
                 chunk
             );
         }
@@ -465,18 +643,30 @@ const sweepExistingReviews = async (db, { dryRun = false } = {}) => {
  * never loosened and nothing is auto-approved.
  *
  * @param {{query: Function}} db mysql2 promise pool (or a compatible mock)
- * @param {{dryRun?: boolean}} options preview without updating anything
+ * @param {{dryRun?: boolean, persistModerationFlag?: boolean}} options
+ *        preview without updating anything; persistModerationFlag also
+ *        writes the triage flag into questions/question_answers
+ *        .moderation_flag (only once those columns exist) so the admin
+ *        Q&A list can surface why a row was queued. Queueing criteria are
+ *        unchanged (profanity/contact-info); sensitive/bias rows only get
+ *        the flag, mirroring review submission triage.
  */
-const sweepExistingQa = async (db, { dryRun = false } = {}) => {
+const sweepExistingQa = async (db, { dryRun = false, persistModerationFlag = false } = {}) => {
     const partition = async (table, field, isApprovedColumn = 'is_approved') => {
         const toQueue = [];
+        const flagById = new Map(); // id -> moderation_flag to persist
         let alreadyQueued = 0;
         const scanned = await forEachRowBatch(db, `${field}, ${isApprovedColumn}`, table, (row) => {
-            if (!detectFlaggedText(String(row[field] || '')).flagged) return;
+            const value = String(row[field] || '');
+            if (persistModerationFlag) {
+                const flag = moderationFlagFor(value);
+                if (flag) flagById.set(row.id, flag);
+            }
+            if (!detectFlaggedText(value).flagged && !detectContactInfo(value).flagged) return;
             if (Number(row[isApprovedColumn]) === 0) alreadyQueued += 1;
             else toQueue.push(row.id);
         });
-        return { scanned, toQueue, alreadyQueued };
+        return { scanned, toQueue, alreadyQueued, flagById };
     };
 
     const q = await partition('questions', 'question');
@@ -485,7 +675,8 @@ const sweepExistingQa = async (db, { dryRun = false } = {}) => {
     const coursesToDemote = [];
     let coursesAlreadyPending = 0;
     const coursesScanned = await forEachRowBatch(db, 'name, status', 'custom_courses', (row) => {
-        if (!detectFlaggedText(String(row.name || '')).flagged) return;
+        const name = String(row.name || '');
+        if (!detectFlaggedText(name).flagged && !detectContactInfo(name).flagged) return;
         if (row.status === 'approved') coursesToDemote.push(row.id);
         else if (row.status === 'pending') coursesAlreadyPending += 1;
         // rejected stays rejected
@@ -504,6 +695,27 @@ const sweepExistingQa = async (db, { dryRun = false } = {}) => {
         if (q.toQueue.length > 0) await updateByIds('UPDATE questions SET is_approved = 0 WHERE id IN (?)', q.toQueue);
         if (a.toQueue.length > 0) await updateByIds('UPDATE question_answers SET is_approved = 0 WHERE id IN (?)', a.toQueue);
         if (coursesToDemote.length > 0) await updateByIds("UPDATE custom_courses SET status = 'pending' WHERE id IN (?)", coursesToDemote);
+        if (persistModerationFlag) {
+            // One UPDATE per (table, flag) pair; flags are a fixed enum from
+            // moderationFlagFor, never user text.
+            for (const [table, part] of [['questions', q], ['question_answers', a]]) {
+                const byFlag = new Map();
+                for (const [id, flag] of part.flagById) {
+                    if (!byFlag.has(flag)) byFlag.set(flag, []);
+                    byFlag.get(flag).push(id);
+                }
+                for (const [flag, ids] of byFlag) {
+                    const CHUNK = 500;
+                    for (let i = 0; i < ids.length; i += CHUNK) {
+                        const chunk = ids.slice(i, i + CHUNK);
+                        await db.query(
+                            `UPDATE ${table} SET moderation_flag = ? WHERE id IN (${chunk.map(() => '?').join(',')})`,
+                            [flag, ...chunk]
+                        );
+                    }
+                }
+            }
+        }
     }
 
     return {
@@ -516,6 +728,8 @@ const sweepExistingQa = async (db, { dryRun = false } = {}) => {
 
 module.exports = {
     detectFlaggedText,
+    detectUrduScript,
+    detectContactInfo,
     detectSensitiveAllegation,
     moderationFlagFor,
     sweepExistingReviews,

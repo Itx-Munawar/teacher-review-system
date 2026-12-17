@@ -13,6 +13,12 @@ const LazySection: React.FC<LazySectionProps> = ({ children, placeholder, classN
     useEffect(() => {
         const el = ref.current;
         if (!el) return;
+        // No IntersectionObserver (very old browser, test DOM): show the
+        // section rather than leaving it blank forever.
+        if (typeof IntersectionObserver === 'undefined') {
+            setVisible(true);
+            return;
+        }
         const observer = new IntersectionObserver((entries) => {
             if (entries[0].isIntersecting) {
                 setVisible(true);

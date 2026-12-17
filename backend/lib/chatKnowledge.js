@@ -2,7 +2,8 @@
 // grouped by teacher, plus the matching that turns a free-form question
 // ("sir waqar ki grading kesi hai?") into the teachers it is about.
 //
-// Only public data is used (approved reviews, approved questions/answers).
+// Only public data is used (approved, not soft-deleted reviews and
+// approved questions/answers).
 // Reviewer names are never included.
 
 const crypto = require('crypto');
@@ -178,10 +179,11 @@ const loadKnowledge = async ({ force = false } = {}) => {
         try {
             // Required lazily so the pure matching code can be unit-tested without a DB.
             const db = require('../db');
+            const { notDeleted } = require('./softDelete');
             const [teacherRows] = await db.query('SELECT id, name, department FROM teachers');
             const [reviewRows] = await db.query(
                 `SELECT id, teacher_id, comment, courses, created_at
-                 FROM reviews WHERE is_approved = 1
+                 FROM reviews WHERE is_approved = 1 AND ${notDeleted()}
                  ORDER BY created_at DESC, id DESC`
             );
             const [qaRows] = await db.query(

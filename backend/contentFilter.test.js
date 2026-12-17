@@ -381,3 +381,101 @@ test('grading allegations aimed at a gender are sensitive', () => {
 test('discomfort allegations are sensitive', () => {
     assert.strictEqual(detectSensitiveAllegation('There are rumours about him making girls uncomfortable.').sensitive, true);
 });
+
+// ---------------------------------------------------------------------------
+// Urdu-script profanity (whole-word, spelling-variant tolerant)
+// ---------------------------------------------------------------------------
+
+test('flags Urdu-script abuse', () => {
+    assert.strictEqual(isFlagged('یہ کتا استاد ہے'), true);
+    assert.strictEqual(isFlagged('بہن چود'), true);
+    assert.strictEqual(isFlagged('حرامی آدمی'), true);
+    assert.strictEqual(isFlagged('بکواس لیکچر تھا'), true);
+    assert.strictEqual(isFlagged('یہ گدھا ہے'), true);
+    assert.strictEqual(isFlagged('بے وقوف طالب علم'), true);
+    const r = detectFlaggedText('یہ کتا استاد ہے');
+    assert.ok(r.matches.some((m) => m.kind === 'urdu-script'));
+});
+
+test('Urdu-script spelling variants still flag', () => {
+    assert.strictEqual(isFlagged('بہنچود'), true, 'joined without space');
+    assert.strictEqual(isFlagged('بھین چود'), true, 'do-chashmi he variant');
+    assert.strictEqual(isFlagged('بے‌وقوف'), true, 'ZWNJ join');
+    assert.strictEqual(isFlagged('حَرامی'), true, 'diacritics');
+    assert.strictEqual(isFlagged('كتا'), true, 'Arabic kaf');
+    assert.strictEqual(isFlagged('کتااا'), true, 'repeated letters');
+    assert.strictEqual(isFlagged('حرامیوں کا ٹولہ'), true, 'oblique plural');
+});
+
+test('clean Urdu passes, including words containing a term as substring', () => {
+    assert.strictEqual(isFlagged('یہ استاد بہت اچھے ہیں، کلاس میں سب سمجھ آتا ہے'), false);
+    assert.strictEqual(isFlagged('کتاب بہت اچھی ہے'), false, 'کتاب contains کتا');
+    assert.strictEqual(isFlagged('سورج طلوع ہوا'), false, 'سورج contains سور');
+    assert.strictEqual(isFlagged('استاد نے سورۃ پڑھائی'), false);
+    assert.strictEqual(isFlagged('میرا بھائی میرا سالا ہے'), false, 'innocent sense excluded');
+});
+
+// ---------------------------------------------------------------------------
+// Contact details: flagged for moderation, never auto-rejected
+// ---------------------------------------------------------------------------
+
+const { detectContactInfo } = require('./contentFilter');
+
+test('links are flagged as contact-info', () => {
+    for (const text of [
+        'Great teacher, notes at https://example.com/notes',
+        'join www.example.com group',
+        'join wa.me/923001234567 for notes',
+        'visit example dot com',
+        'slides on umt.edu.pk please'
+    ]) {
+        assert.strictEqual(detectContactInfo(text).flagged, true, text);
+        assert.strictEqual(moderationFlagFor(text), 'contact-info', text);
+    }
+    assert.ok(detectContactInfo('see https://example.com').kinds.includes('url'));
+});
+
+test('PK phone numbers are flagged in their common formats', () => {
+    for (const text of [
+        'call me 0300-1234567',
+        'whatsapp 0300 123 4567',
+        'my number is 03001234567',
+        'whatsapp +92 300 1234567',
+        '00923001234567',
+        'office 042-35781234',
+        '۰۳۰۰۱۲۳۴۵۶۷ پر کال کریں'
+    ]) {
+        assert.ok(detectContactInfo(text).kinds.includes('phone'), text);
+        assert.strictEqual(moderationFlagFor(text), 'contact-info', text);
+    }
+});
+
+test('CNIC-like numbers are flagged', () => {
+    for (const text of ['my cnic 35202-1234567-1', '35202 1234567 1', '3520212345671']) {
+        assert.ok(detectContactInfo(text).kinds.includes('cnic'), text);
+        assert.strictEqual(moderationFlagFor(text), 'contact-info', text);
+    }
+});
+
+test('emails are flagged as contact-info, not double-counted as urls', () => {
+    const r = detectContactInfo('email me at ali.khan@gmail.com');
+    assert.deepStrictEqual(r.kinds, ['email']);
+});
+
+test('ordinary numbers and dotted words pass', () => {
+    for (const text of [
+        'Scored 85/100 in 2026, room 3-204, class of 2024',
+        'roll number F2024065223, section 13',
+        'lecture 5. Come prepared. Top students revise',
+        'The node.js file.pdf covers e.g. recursion',
+        'Great teacher, explains everything clearly'
+    ]) {
+        assert.strictEqual(detectContactInfo(text).flagged, false, text);
+        assert.strictEqual(moderationFlagFor(text), null, text);
+    }
+});
+
+test('contact-info ranks below profanity and sensitive flags', () => {
+    assert.strictEqual(moderationFlagFor('bullshit, call 0300-1234567'), 'profanity');
+    assert.strictEqual(moderationFlagFor('he harassed me, call 0300-1234567'), 'sensitive');
+});

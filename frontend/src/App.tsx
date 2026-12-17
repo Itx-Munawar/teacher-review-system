@@ -1068,6 +1068,7 @@ const App: React.FC = () => {
                             selectedTeacher={selectedTeacher}
                             relatedTeachers={relatedTeachers}
                             reviewSuccess={reviewSuccess}
+                            onDismissReviewSuccess={() => setReviewSuccess('')}
                             reviewError={reviewError}
                             onShowReviewForm={() => { if (selectedTeacher && selectedTeacher.id) setShowReviewForm(true); }}
                             onClearSelectedTeacher={clearSelectedTeacher}
@@ -1087,6 +1088,7 @@ const App: React.FC = () => {
                             totalTeachersCount={totalTeachersCount}
                             chatEnabled={chatEnabled}
                             onFindTeacher={focusTeacherSearch}
+                            onTeacherClick={handleTeacherClick}
                         />
                     )}
                 </ErrorBoundary>

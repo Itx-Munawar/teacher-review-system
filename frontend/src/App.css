@@ -1347,6 +1347,12 @@ body {
     background: #dadce2;
 }
 
+.admin-flag-contact-info {
+    color: #7c2d12;
+    background: #ffedd5;
+    border: 1px solid #fdba74;
+}
+
 .admin-reply-parent {
     margin: 6px 0 0;
     padding: 6px 10px;
@@ -11905,4 +11911,218 @@ html body .review-helpful { border-radius: var(--r-md) !important; }
 @media (prefers-reduced-motion: reduce) {
     .star-input-btn { transition: none; }
     .star-input-btn:hover { transform: none; }
+}
+
+/* ============================================================
+   NEEDS YOUR REVIEW (homepage growth) + REVIEW SHARE PROMPT
+   + compact Q&A entry
+   ============================================================ */
+.needs-review {
+    margin-top: 1.75rem;
+    padding-top: 1.35rem;
+    border-top: 1px solid var(--line, #e2e4e9);
+    text-align: left;
+}
+.needs-review-head h3 {
+    margin: 0 0 0.35rem;
+    color: var(--ink, #16181d);
+    font-family: var(--font-display, inherit);
+    font-size: 1.14rem;
+    font-weight: 600;
+}
+.needs-review-head p {
+    margin: 0;
+    color: var(--muted, #5d626c);
+    font-size: 0.92rem;
+    line-height: 1.5;
+}
+.needs-review-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+.needs-review-grid > li { display: flex; }
+.needs-review-card {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3rem;
+    padding: 16px;
+    border: 1px solid var(--line, #e2e4e9);
+    border-radius: 16px;
+    background: var(--surface, #ffffff);
+    color: inherit;
+    text-decoration: none;
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.needs-review-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--gold, #244082);
+    box-shadow: 0 10px 24px -18px rgba(16, 20, 32, 0.45);
+}
+.needs-review-card:focus-visible {
+    outline: 2px solid var(--gold, #244082);
+    outline-offset: 2px;
+}
+.needs-review-avatar {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 0.35rem;
+    border-radius: 50%;
+    object-fit: cover;
+    display: grid;
+    place-items: center;
+    background: #eef1f8;
+    color: #244082;
+    font-family: var(--font-display, inherit);
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+.needs-review-name {
+    color: var(--ink, #16181d);
+    font-weight: 600;
+    line-height: 1.25;
+}
+.needs-review-dept {
+    color: var(--muted, #5d626c);
+    font-size: 0.82rem;
+    line-height: 1.35;
+}
+.needs-review-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 0.55rem;
+    color: var(--gold, #244082);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+/* Share prompt after a successful review submit */
+.share-prompt {
+    position: relative;
+    margin: 16px 0 0;
+    padding: 18px 20px;
+    border: 1px solid #cde8da;
+    border-radius: 16px;
+    background: #eff8f3;
+    text-align: left;
+}
+.share-prompt-message {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0 2rem 0.6rem 0;
+    color: #0f6b4c;
+    font-weight: 600;
+    line-height: 1.45;
+}
+.share-prompt-message svg { flex: none; margin-top: 2px; }
+.share-prompt-title {
+    margin: 0;
+    color: var(--ink, #16181d);
+    font-family: var(--font-display, inherit);
+    font-size: 1.15rem;
+    font-weight: 600;
+}
+.share-prompt-sub {
+    margin: 0.3rem 2rem 0 0;
+    color: var(--muted, #5d626c);
+    font-size: 0.92rem;
+    line-height: 1.5;
+}
+.share-prompt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+}
+.share-prompt-whatsapp,
+.share-prompt-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.share-prompt-whatsapp {
+    border: 1px solid #0f7a3e;
+    background: #128c4a;
+    color: #ffffff;
+}
+.share-prompt-whatsapp:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px -12px rgba(18, 140, 74, 0.7);
+}
+.share-prompt-copy {
+    border: 1px solid var(--line, #e2e4e9);
+    background: #ffffff;
+    color: var(--ink, #16181d);
+}
+.share-prompt-copy:hover { border-color: var(--gold, #244082); }
+.share-prompt-whatsapp:focus-visible,
+.share-prompt-copy:focus-visible,
+.share-prompt-dismiss:focus-visible {
+    outline: 2px solid var(--gold, #244082);
+    outline-offset: 2px;
+}
+.share-prompt-dismiss {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted, #5d626c);
+    cursor: pointer;
+}
+.share-prompt-dismiss:hover { background: rgba(16, 20, 32, 0.06); }
+/* Copy feedback for assistive tech; the button label changes visibly. */
+.share-prompt-feedback {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* Compact Q&A: no answered questions yet, just the ask entry */
+.qa-section-compact { padding-top: 18px; }
+.qa-section-compact .qa-header { margin-bottom: 0; }
+.qa-compact-note {
+    margin: 10px 0 0;
+    color: var(--muted, #5d626c);
+    font-size: 0.9rem;
+}
+.qa-section-compact .qa-form { margin-top: 14px; }
+
+@media (max-width: 480px) {
+    .needs-review-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .needs-review-card { padding: 14px; }
+    .share-prompt { padding: 16px; }
+    .share-prompt-actions > * { flex: 1 1 auto; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .needs-review-card,
+    .share-prompt-whatsapp,
+    .share-prompt-copy { transition: none; }
+    .needs-review-card:hover,
+    .share-prompt-whatsapp:hover { transform: none; }
 }

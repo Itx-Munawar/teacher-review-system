@@ -3,10 +3,10 @@ import Icon from './Icon';
 import AdminAssistantTab from './AdminAssistantTab';
 import AdminAnalyticsTab from './AdminAnalyticsTab';
 import AdminErrorsTab from './AdminErrorsTab';
-import { getTeachers, getAdminAuditLogs, getSearchGaps, getAdmin2faProvision, confirmAdmin2fa, disableAdmin2fa } from '../services/api';
+import { getTeachers, getAdminAuditLogs, getSearchGaps, getAdmin2faProvision, confirmAdmin2fa, disableAdmin2fa, getAdminDeletedReviews, restoreReview } from '../services/api';
 import { extractCourses } from '../utils/courses';
 import Avatar from './Avatar';
-import type { Teacher, AdminReview, AdminQuestion, CustomCourse, AdminTeacherDetail, AdminReply, AdminAuditLog, SearchGap } from '../types';
+import type { Teacher, AdminReview, AdminQuestion, CustomCourse, AdminTeacherDetail, AdminReply, AdminAuditLog, SearchGap, ModerationFlag } from '../types';
 
 type AdminTab = 'teachers' | 'reviews' | 'qa' | 'courses' | 'replies' | 'analytics' | 'errors' | 'assistant' | 'audit' | 'security';
 
@@ -26,6 +26,8 @@ export interface AdminPanelProps {
     onDeleteTeacher: (id: number) => void;
     onUpdateTeacher: (id: number, data: { name: string; department: string; image_url?: string }) => void;
     onDeleteReview: (id: number) => void | Promise<void>;
+    /** Undo a soft delete; resolves true on success (refreshes admin data). */
+    onRestoreReview?: (id: number) => Promise<boolean>;
     onUpdateReview: (id: number, data: { comment: string; user_name?: string; is_approved?: boolean }) => void | Promise<void>;
     onApproveReview: (id: number) => void | Promise<void>;
     onRejectReview: (id: number) => void | Promise<void>;
@@ -91,6 +93,24 @@ export interface AdminPanelProps {
     totpEnabled: boolean;
 }
 
+const FLAG_LABELS: Record<string, string> = {
+    sensitive: 'Sensitive',
+    bias: 'Bias',
+    profanity: 'Profanity',
+    'contact-info': 'Contact info'
+};
+
+/** Triage badge for a moderation_flag value (reviews, Q&A, replies). */
+const renderFlagBadge = (flag: ModerationFlag | undefined) => flag ? (
+    <span
+        className={`admin-flag-badge admin-flag-${flag}`}
+        style={{ marginLeft: '8px' }}
+        title={flag === 'sensitive' ? 'Contains a conduct allegation - review before publishing' : flag === 'bias' ? 'Alleges favouritism or bias' : flag === 'contact-info' ? 'Contains contact details (link, phone or CNIC)' : 'Flagged by the content filter'}
+    >
+        {FLAG_LABELS[flag] || flag}
+    </span>
+) : null;
+
 const AdminPanel = memo(({
     teachers,
     reviewsForModeration,
@@ -102,6 +122,7 @@ const AdminPanel = memo(({
     onDeleteTeacher,
     onUpdateTeacher,
     onDeleteReview,
+    onRestoreReview,
     onUpdateReview,
     onApproveReview,
     onRejectReview,
@@ -317,6 +338,55 @@ const AdminPanel = memo(({
 
     // Bulk moderation selection (reviews tab)
     const [selectedReviewIds, setSelectedReviewIds] = useState<number[]>([]);
+
+    // Deleted reviews view (soft-deleted rows + Restore), fetched on demand
+    // like the audit tab so the normal reviews list stays untouched.
+    const [showDeleted, setShowDeleted] = useState(false);
+    const [deletedReviews, setDeletedReviews] = useState<AdminReview[]>([]);
+    const [deletedTotal, setDeletedTotal] = useState(0);
+    const [deletedLoading, setDeletedLoading] = useState(false);
+    const [restoringId, setRestoringId] = useState<number | null>(null);
+
+    const loadDeletedReviews = useCallback(async () => {
+        setDeletedLoading(true);
+        try {
+            const res = await getAdminDeletedReviews(1, 50);
+            setDeletedReviews(res.data?.reviews || []);
+            setDeletedTotal(res.data?.pagination?.total || 0);
+        } catch (err) {
+            console.error('Failed to load deleted reviews:', err);
+            toast('Could not load deleted reviews', 'error');
+        } finally {
+            setDeletedLoading(false);
+        }
+    }, [toast]);
+
+    const toggleDeletedView = () => {
+        const next = !showDeleted;
+        setShowDeleted(next);
+        if (next) loadDeletedReviews();
+    };
+
+    const handleRestoreReview = async (id: number) => {
+        setRestoringId(id);
+        try {
+            // Prefer the parent handler (it reloads the main reviews list);
+            // fall back to calling the API directly.
+            const ok = onRestoreReview ? await onRestoreReview(id) : await restoreReview(id).then(() => true);
+            if (!ok) return;
+            setDeletedReviews((rows) => rows.filter((r) => r.id !== id));
+            setDeletedTotal((n) => Math.max(0, n - 1));
+            if (!onRestoreReview) {
+                toast('Review restored', 'success');
+                if (onRefreshStats) await onRefreshStats();
+            }
+        } catch (err) {
+            console.error('Failed to restore review:', err);
+            toast('Could not restore review', 'error');
+        } finally {
+            setRestoringId(null);
+        }
+    };
 
     // Teacher detail view state
     const [detailTeacherId, setDetailTeacherId] = useState<number | null>(null);
@@ -982,12 +1052,7 @@ const AdminPanel = memo(({
                                                                         <span className="admin-detail-review-date">
                                                                             {new Date(review.created_at).toLocaleDateString()}
                                                                         </span>
-                                                                        {review.moderation_flag === 'sensitive' && (
-                                                                            <span className="admin-flag-badge admin-flag-sensitive" title="Contains a conduct allegation - review before publishing">Sensitive</span>
-                                                                        )}
-                                                                        {review.moderation_flag === 'bias' && (
-                                                                            <span className="admin-flag-badge admin-flag-bias" title="Alleges favouritism or bias">Bias</span>
-                                                                        )}
+                                                                        {renderFlagBadge(review.moderation_flag)}
                                                                         {Number(review.is_approved) === 0 && (
                                                     <>
                                                         <span className="admin-pending-badge">Pending</span>
@@ -1049,12 +1114,62 @@ const AdminPanel = memo(({
 
             {activeTab === 'reviews' && (
             <div className="admin-section">
-                <h3>{reviewsPendingOnly ? 'Pending Reviews' : 'All Reviews'} ({reviewsPendingOnly ? pendingReviewsCount : totalReviews})</h3>
-                {reviewsPendingOnly && (
-                    <div style={{ margin: '0 0 12px' }}>
+                <h3>{showDeleted ? 'Deleted Reviews' : reviewsPendingOnly ? 'Pending Reviews' : 'All Reviews'} ({showDeleted ? deletedTotal : reviewsPendingOnly ? pendingReviewsCount : totalReviews})</h3>
+                <div style={{ margin: '0 0 12px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {reviewsPendingOnly && !showDeleted && (
                         <button onClick={() => onTogglePendingOnly()} className="btn-cancel" style={{ padding: '4px 12px' }}>Show all reviews</button>
+                    )}
+                    <button
+                        onClick={toggleDeletedView}
+                        className="btn-cancel"
+                        style={{ padding: '4px 12px' }}
+                        aria-pressed={showDeleted}
+                        title="Soft-deleted reviews can be restored from here"
+                    >
+                        {showDeleted ? 'Back to reviews' : 'Deleted reviews'}
+                    </button>
+                </div>
+                {showDeleted ? (
+                    <div className="admin-list">
+                        {deletedLoading ? (
+                            <p style={{ textAlign: 'center', padding: '20px', color: '#999' }}>Loading deleted reviews...</p>
+                        ) : deletedReviews.length === 0 ? (
+                            <p style={{ textAlign: 'center', padding: '20px', color: '#999' }}>No deleted reviews.</p>
+                        ) : (
+                            deletedReviews.map((review: AdminReview) => (
+                                <div key={review.id} className="admin-item">
+                                    <div className="review-info">
+                                        <strong>{review.teacher_name}</strong>
+                                        {Number(review.is_approved) === 0 && (
+                                            <span className="admin-pending-badge" style={{ marginLeft: '8px' }}>Pending</span>
+                                        )}
+                                        {renderFlagBadge(review.moderation_flag)}
+                                        <p style={{ marginTop: '8px', marginBottom: '5px' }}>&quot;{review.comment}&quot;</p>
+                                        <small>
+                                            <Icon name="user" size={12} /> {review.user_name || 'Anonymous'} | <Icon name="calendar" size={12} /> {new Date(review.created_at).toLocaleDateString()}
+                                            {review.deleted_at && <> | Deleted {new Date(review.deleted_at).toLocaleDateString()}</>}
+                                        </small>
+                                    </div>
+                                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                                        <button
+                                            onClick={() => handleRestoreReview(review.id)}
+                                            className="admin-mini-btn admin-mini-approve"
+                                            disabled={restoringId === review.id}
+                                        >
+                                            {restoringId === review.id ? 'Restoring...' : 'Restore'}
+                                        </button>
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                        {deletedTotal > deletedReviews.length && (
+                            <p style={{ textAlign: 'center', padding: '12px', color: '#999' }}>
+                                Showing the {deletedReviews.length} most recently deleted of {deletedTotal}.
+                            </p>
+                        )}
                     </div>
-                )}
+                ) : (
+                <>
                 {selectedPendingIds.length > 0 && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', margin: '0 0 12px', padding: '8px 12px', background: '#f4ecdd', borderRadius: '8px' }}>
                         <strong>{selectedPendingIds.length} selected</strong>
@@ -1093,12 +1208,7 @@ const AdminPanel = memo(({
                                         {isPending && (
                                             <span className="admin-pending-badge" style={{ marginLeft: '8px' }}>Pending</span>
                                         )}
-                                        {review.moderation_flag === 'sensitive' && (
-                                            <span className="admin-flag-badge admin-flag-sensitive" style={{ marginLeft: '8px' }} title="Contains a conduct allegation - review before publishing">Sensitive</span>
-                                        )}
-                                        {review.moderation_flag === 'bias' && (
-                                            <span className="admin-flag-badge admin-flag-bias" style={{ marginLeft: '8px' }} title="Alleges favouritism or bias">Bias</span>
-                                        )}
+                                        {renderFlagBadge(review.moderation_flag)}
                                         <p style={{ marginTop: '8px', marginBottom: '5px' }}>&quot;{review.comment}&quot;</p>
                                         <small>
                                             <Icon name="user" size={12} /> {review.user_name || 'Anonymous'} | <Icon name="calendar" size={12} /> {new Date(review.created_at).toLocaleDateString()}
@@ -1136,6 +1246,8 @@ const AdminPanel = memo(({
                     </button>
                 )}
                 {adminLoadingMoreReviews && <div className="loading-more">Loading more reviews...</div>}
+                </>
+                )}
             </div>
             )}
 
@@ -1155,6 +1267,7 @@ const AdminPanel = memo(({
                                     {questionPending && (
                                         <span className="admin-pending-badge" style={{ marginLeft: '8px' }}>Pending</span>
                                     )}
+                                    {renderFlagBadge(question.moderation_flag)}
                                     <p style={{ marginTop: '8px', marginBottom: '5px' }}>"{question.question}"</p>
                                     <small>
                                         <Icon name="message-circle" size={12} /> {question.answer_count} answer{question.answer_count !== 1 ? 's' : ''} | <Icon name="calendar" size={12} /> {new Date(question.created_at).toLocaleDateString()}
@@ -1163,7 +1276,7 @@ const AdminPanel = memo(({
                                         <div style={{ marginTop: '8px', paddingLeft: '12px', borderLeft: '2px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                                             {(question.answers || []).map((ans) => (
                                                 <div key={ans.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                                    <span style={{ flex: 1, fontSize: '0.85rem', color: '#334155' }}>"{ans.answer}"</span>
+                                                    <span style={{ flex: 1, fontSize: '0.85rem', color: '#334155' }}>"{ans.answer}"{renderFlagBadge(ans.moderation_flag)}</span>
                                                     {Number(ans.is_approved) === 0 && (
                                                         <>
                                                             <span className="admin-pending-badge">Pending</span>
@@ -1342,11 +1455,7 @@ const AdminPanel = memo(({
                                     {!Number(reply.is_approved) && (
                                         <span className="admin-pending-badge" style={{ marginLeft: '8px' }}>Pending</span>
                                     )}
-                                    {reply.moderation_flag && (
-                                        <span className={`admin-flag-badge admin-flag-${reply.moderation_flag}`} style={{ marginLeft: '8px' }}>
-                                            {reply.moderation_flag.charAt(0).toUpperCase() + reply.moderation_flag.slice(1)}
-                                        </span>
-                                    )}
+                                    {renderFlagBadge(reply.moderation_flag)}
                                     <p className="admin-reply-parent">
                                         {reply.review_comment !== null
                                             ? <>&quot;{reply.review_comment}&quot; <small>— {reply.review_user_name || 'Anonymous'}{Number(reply.review_is_approved) ? '' : ' (review pending)'}</small></>

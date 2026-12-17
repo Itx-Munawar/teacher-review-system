@@ -11,6 +11,7 @@ import {
     updateTeacher,
     deleteTeacher,
     deleteReview,
+    restoreReview,
     updateReview,
     approveReview,
     rejectReview,
@@ -657,7 +658,7 @@ export function useAdmin({
             setAdminMutationLoading(true);
             try {
                 await deleteReview(id);
-                showToast('Review deleted successfully!', 'success');
+                showToast('Review deleted. Restore it from Deleted reviews if needed.', 'success');
                 await loadAdminData();
                 if (selectedTeacher) {
                     const response = await getTeacherDetail(selectedTeacher.id);
@@ -670,6 +671,23 @@ export function useAdmin({
             }
         }
     }, [selectedTeacher, loadAdminData, showToast]);
+
+    /** Undo a soft delete; resolves true when the server restored it. */
+    const handleRestoreReview = useCallback(async (id: number): Promise<boolean> => {
+        setAdminMutationLoading(true);
+        try {
+            await restoreReview(id);
+            showToast('Review restored', 'success');
+            await loadAdminData();
+            return true;
+        } catch (error) {
+            console.error('Failed to restore review:', error);
+            showToast('Failed to restore review', 'error');
+            return false;
+        } finally {
+            setAdminMutationLoading(false);
+        }
+    }, [loadAdminData, showToast]);
 
     const handleDeleteQuestion = useCallback(async (id: number) => {
         if (window.confirm('Are you sure you want to delete this question and all its answers?')) {
@@ -900,6 +918,7 @@ export function useAdmin({
         handleAddTeacher,
         handleDeleteTeacher,
         handleDeleteReview,
+        handleRestoreReview,
         handleDeleteQuestion,
         handleUpdateReview,
         handleApproveReview,

@@ -9,6 +9,7 @@ const { pruneSearchGaps } = require('../lib/searchGaps');
 const { pruneChatData } = require('../lib/chatUsage');
 const { runReviewFilterSweep, runQaFilterSweep, runSensitiveReviewBackfill, runTeacherTidySweep } = require('./sweeps');
 const { ensureMigrationsTable, runOnce, HELPFUL_RECOUNT_MARKER } = require('./migrations');
+const { notDeleted } = require('../lib/softDelete');
 
 // ========== SCHEMA BOOTSTRAP ==========
 // Creates tables that may be added after the initial deployment, so the
@@ -53,6 +54,7 @@ const runSchemaBootstrap = async () => {
                 teacher_id INT NOT NULL,
                 question TEXT NOT NULL,
                 is_approved TINYINT(1) NOT NULL DEFAULT 0,
+                moderation_flag VARCHAR(40) NULL DEFAULT NULL,
                 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY (id),
                 KEY idx_questions_teacher (teacher_id, is_approved)
@@ -64,6 +66,7 @@ const runSchemaBootstrap = async () => {
                 question_id INT UNSIGNED NOT NULL,
                 answer TEXT NOT NULL,
                 is_approved TINYINT(1) NOT NULL DEFAULT 0,
+                moderation_flag VARCHAR(40) NULL DEFAULT NULL,
                 created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY (id),
                 KEY idx_answers_question (question_id)
@@ -112,6 +115,51 @@ const runSchemaBootstrap = async () => {
             state.reviewModerationColumnReady = true;
         } catch (flagErr) {
             console.error('⚠️ Could not ensure moderation_flag column:', flagErr.message);
+        }
+
+        // Soft delete for reviews: admin delete stamps deleted_at and the
+        // review can be restored from the panel. Until this column exists
+        // state.reviewDeletedAtReady stays false, queries skip the
+        // deleted_at predicate and delete falls back to a hard DELETE
+        // (lib/softDelete.js), so the first seconds after deploy are safe.
+        try {
+            const [deletedCol] = await db.query("SHOW COLUMNS FROM reviews LIKE 'deleted_at'");
+            if (deletedCol.length === 0) {
+                await db.query('ALTER TABLE reviews ADD COLUMN deleted_at TIMESTAMP NULL DEFAULT NULL AFTER helpful_count');
+                console.log('✅ Added deleted_at column to reviews table');
+            }
+            state.reviewDeletedAtReady = true;
+            await ensureIndex('reviews', 'idx_reviews_deleted_at', '(deleted_at)');
+        } catch (deletedErr) {
+            console.error('⚠️ Could not ensure reviews.deleted_at column:', deletedErr.message);
+        }
+
+        // Triage marker for Q&A, mirroring reviews.moderation_flag: contact
+        // details / profanity / sensitive allegations in a question or answer
+        // persist here instead of only being logged at submission time.
+        try {
+            for (const table of ['questions', 'question_answers']) {
+                const [col] = await db.query(`SHOW COLUMNS FROM ${table} LIKE 'moderation_flag'`);
+                if (col.length === 0) {
+                    await db.query(`ALTER TABLE ${table} ADD COLUMN moderation_flag VARCHAR(40) NULL DEFAULT NULL AFTER is_approved`);
+                    console.log(`✅ Added moderation_flag column to ${table} table`);
+                }
+            }
+            state.qaModerationColumnReady = true;
+        } catch (qaFlagErr) {
+            console.error('⚠️ Could not ensure Q&A moderation_flag columns:', qaFlagErr.message);
+        }
+
+        // Review delete/restore audit rows carry a JSON snapshot of the
+        // review (comment included), which outgrows the old VARCHAR(500).
+        try {
+            const [detailsCol] = await db.query("SHOW COLUMNS FROM audit_logs LIKE 'details'");
+            if (detailsCol.length > 0 && !/text/i.test(detailsCol[0].Type || '')) {
+                await db.query('ALTER TABLE audit_logs MODIFY COLUMN details TEXT NULL DEFAULT NULL');
+                console.log('✅ audit_logs.details widened to TEXT');
+            }
+        } catch (auditErr) {
+            console.error('⚠️ Could not widen audit_logs.details:', auditErr.message);
         }
 
         // rating is a legacy column: the UI no longer collects it. The old
@@ -295,7 +343,8 @@ const runSchemaBootstrap = async () => {
                 await runOnce(HELPFUL_RECOUNT_MARKER, async () => {
                     const [result] = await db.query(
                         `UPDATE reviews r
-                            SET r.helpful_count = (SELECT COUNT(*) FROM review_votes v WHERE v.review_id = r.id)`
+                            SET r.helpful_count = (SELECT COUNT(*) FROM review_votes v WHERE v.review_id = r.id)
+                          WHERE ${notDeleted('r')}`
                     );
                     console.log(`🔁 Re-synced helpful_count on ${result.affectedRows} review(s) with review_votes`);
                     return JSON.stringify({ changed: result.affectedRows });

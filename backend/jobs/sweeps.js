@@ -5,6 +5,7 @@ const { createAuditLog } = require('../lib/audit');
 const { moderationFlagFor, sweepExistingReviews, sweepExistingQa } = require('../contentFilter');
 const state = require('../state');
 const { invalidateCache } = require('../lib/cache');
+const { notDeleted } = require('../lib/softDelete');
 const { REVIEW_SWEEP_MARKER, QA_SWEEP_MARKER, sensitiveBackfillMarker, runOnce } = require('./migrations');
 
 // Databases that ran a job before schema_migrations existed only have the
@@ -35,7 +36,7 @@ const runReviewFilterSweep = async () => {
     try {
         let result;
         const outcome = await runOnce(REVIEW_SWEEP_MARKER, async () => {
-            result = await sweepExistingReviews(db);
+            result = await sweepExistingReviews(db, { excludeDeleted: state.reviewDeletedAtReady });
             return JSON.stringify({ scanned: result.scanned, queued: result.toQueue });
         }, { adoptLegacy: legacyAuditMarker('SWEEP_REVIEWS') });
         // Only now is the marker safely recorded.
@@ -64,7 +65,7 @@ const runQaFilterSweep = async () => {
     try {
         let result;
         const outcome = await runOnce(QA_SWEEP_MARKER, async () => {
-            result = await sweepExistingQa(db);
+            result = await sweepExistingQa(db, { persistModerationFlag: state.qaModerationColumnReady });
             return JSON.stringify({ questions: result.questions.toQueue, answers: result.answers.toQueue });
         }, { adoptLegacy: legacyAuditMarker('SWEEP_QA') });
         state.qaSweepDone = true;
@@ -118,7 +119,7 @@ const flagSensitiveReviews = async () => {
     for (;;) {
         const [rows] = await db.query(
             `SELECT id, comment, user_name, courses FROM reviews
-             WHERE id > ? AND (moderation_flag IS NULL OR moderation_flag <> 'sensitive')
+             WHERE id > ? AND ${notDeleted()} AND (moderation_flag IS NULL OR moderation_flag <> 'sensitive')
              ORDER BY id ASC LIMIT ?`,
             [lastId, BATCH]
         );
@@ -136,7 +137,7 @@ const flagSensitiveReviews = async () => {
     for (let i = 0; i < flaggedIds.length; i += CHUNK) {
         const chunk = flaggedIds.slice(i, i + CHUNK);
         await db.query(
-            `UPDATE reviews SET moderation_flag = 'sensitive' WHERE id IN (${chunk.map(() => '?').join(',')})`,
+            `UPDATE reviews SET moderation_flag = 'sensitive' WHERE id IN (${chunk.map(() => '?').join(',')}) AND ${notDeleted()}`,
             chunk
         );
     }

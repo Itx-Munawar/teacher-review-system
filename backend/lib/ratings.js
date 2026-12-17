@@ -3,7 +3,8 @@
 // stars). Higher is better for students: attendance 5 = very flexible /
 // lenient, 1 = very strict; grading 5 = very fair / generous, 1 = very
 // strict / unfair.
-// Aggregates are computed from APPROVED reviews only. rating_count counts
+// Aggregates are computed from APPROVED, not soft-deleted reviews only
+// (deleted_at IS NULL once that column exists). rating_count counts
 // approved reviews that carry a quality rating; the averages are null when
 // no approved review rated that dimension.
 
@@ -35,9 +36,10 @@ const parseStarRating = (value) => {
  * the columns (ready=false) it selects honest NULL/0 constants instead, so
  * list/search/detail keep working during the first seconds after deploy.
  */
-const aggregateSelect = (alias = 't', ready = true) => {
+const aggregateSelect = (alias = 't', ready = true, deletedReady = false) => {
     if (!ready) return 'NULL AS avg_quality, NULL AS avg_attendance, NULL AS avg_grading, 0 AS rating_count';
-    const sub = (expr) => `(SELECT ${expr} FROM reviews r WHERE r.teacher_id = ${alias}.id AND r.is_approved = 1`;
+    const live = deletedReady ? ' AND r.deleted_at IS NULL' : '';
+    const sub = (expr) => `(SELECT ${expr} FROM reviews r WHERE r.teacher_id = ${alias}.id AND r.is_approved = 1${live}`;
     return [
         `${sub('ROUND(AVG(r.quality_rating), 1)')} AND r.quality_rating IS NOT NULL) AS avg_quality`,
         `${sub('ROUND(AVG(r.attendance_rating), 1)')} AND r.attendance_rating IS NOT NULL) AS avg_attendance`,
@@ -77,7 +79,7 @@ const normalizeReviewRatings = (row) => {
  * rows are already loaded (SEO page) and by the unit tests.
  */
 const computeAggregates = (reviews) => {
-    const approved = (reviews || []).filter((r) => r && Number(r.is_approved) === 1);
+    const approved = (reviews || []).filter((r) => r && Number(r.is_approved) === 1 && !r.deleted_at);
     const avg = (field) => {
         const values = approved
             .map((r) => r[field])

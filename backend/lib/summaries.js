@@ -16,6 +16,7 @@ const gemini = require('./gemini');
 const { parseCourseList } = require('../contentFilter');
 const { logJson } = require('./log');
 const { romanUrduShare, hasForeignLetters, withoutForeignScript } = require('./chatKnowledge');
+const { notDeleted } = require('./softDelete');
 
 const MIN_REVIEWS = 3;
 const MAX_REVIEWS_IN_PROMPT = 150;
@@ -202,7 +203,7 @@ const getTeacherSummary = async (teacherId) => {
 
     const [reviews] = await db.query(
         `SELECT id, comment, courses FROM reviews
-         WHERE teacher_id = ? AND is_approved = 1
+         WHERE teacher_id = ? AND is_approved = 1 AND ${notDeleted()}
          ORDER BY created_at DESC, id DESC LIMIT ?`,
         [teacherId, MAX_REVIEWS_IN_PROMPT]
     );

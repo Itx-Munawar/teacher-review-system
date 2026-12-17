@@ -8,15 +8,18 @@ const { clampInt } = require('../lib/validation');
 const { verifyAdmin } = require('../lib/auth');
 const { createAuditLog } = require('../lib/audit');
 const { getAnalytics } = require('../lib/analytics');
+const { notDeleted, deletedOnly, parentReviewNotDeleted } = require('../lib/softDelete');
 
 const router = express.Router();
 
 router.get('/api/admin/stats', verifyAdmin, async (req, res) => {
     try {
         const [teacherCount] = await db.query('SELECT COUNT(*) as count FROM teachers');
-        const [reviewCount] = await db.query('SELECT COUNT(*) as count FROM reviews');
-        const [recentReviews] = await db.query('SELECT COUNT(*) as count FROM reviews WHERE created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)');
-        const [pendingCount] = await db.query('SELECT COUNT(*) as count FROM reviews WHERE is_approved = 0');
+        const [reviewCount] = await db.query(`SELECT COUNT(*) as count FROM reviews WHERE ${notDeleted()}`);
+        const [recentReviews] = await db.query(`SELECT COUNT(*) as count FROM reviews WHERE created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY) AND ${notDeleted()}`);
+        const [pendingCount] = await db.query(`SELECT COUNT(*) as count FROM reviews WHERE is_approved = 0 AND ${notDeleted()}`);
+        // Soft-deleted reviews awaiting a possible restore (0 pre-migration).
+        const [deletedCount] = await db.query(`SELECT COUNT(*) as count FROM reviews WHERE ${deletedOnly()}`);
 
         // Latest NLP filter sweep record (audit_logs row written by the
         // one-time startup sweep or POST /api/admin/filter-reviews).
@@ -43,7 +46,7 @@ router.get('/api/admin/stats', verifyAdmin, async (req, res) => {
         let pendingReplies = 0;
         if (state.reviewRepliesReady) {
             try {
-                const [replyCount] = await db.query('SELECT COUNT(*) as count FROM review_replies WHERE is_approved = 0');
+                const [replyCount] = await db.query(`SELECT COUNT(*) as count FROM review_replies rp WHERE rp.is_approved = 0 AND ${parentReviewNotDeleted('rp')}`);
                 pendingReplies = replyCount[0].count || 0;
             } catch (replyErr) {
                 pendingReplies = 0;
@@ -66,6 +69,7 @@ router.get('/api/admin/stats', verifyAdmin, async (req, res) => {
             total_reviews: reviewCount[0].count,
             reviews_last_week: recentReviews[0].count,
             pending_reviews: pendingCount[0].count,
+            deleted_reviews: deletedCount[0].count,
             pending_replies: pendingReplies,
             open_errors: openErrors,
             last_sweep

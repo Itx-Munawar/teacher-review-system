@@ -96,6 +96,7 @@ const AdminScreen: React.FC<AdminScreenProps> = ({
         handleAddTeacher,
         handleDeleteTeacher,
         handleDeleteReview,
+        handleRestoreReview,
         handleDeleteQuestion,
         handleUpdateReview,
         handleApproveReview,
@@ -171,6 +172,7 @@ const AdminScreen: React.FC<AdminScreenProps> = ({
                     onUpdateTeacher={handleUpdateTeacher}
                     onDeleteTeacher={handleDeleteTeacher}
                     onDeleteReview={handleDeleteReview}
+                    onRestoreReview={handleRestoreReview}
                     onUpdateReview={handleUpdateReview}
                     onLogout={handleAdminLogout}
                     showAddTeacherForm={showAddTeacherForm}

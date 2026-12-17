@@ -9,6 +9,12 @@ module.exports = {
     searchGapsReady: false,
     // reviews.moderation_flag exists.
     reviewModerationColumnReady: false,
+    // reviews.deleted_at exists (admin delete is a soft delete + restore;
+    // until then every query skips the deleted_at predicate and delete
+    // falls back to a hard DELETE - see lib/softDelete.js).
+    reviewDeletedAtReady: false,
+    // questions.moderation_flag and question_answers.moderation_flag exist.
+    qaModerationColumnReady: false,
     // reviews quality/attendance/grading rating columns exist.
     starRatingsReady: false,
     // chat_usage_daily and chat_feedback tables exist.

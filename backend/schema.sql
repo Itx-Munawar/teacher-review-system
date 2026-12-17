@@ -34,9 +34,13 @@ CREATE TABLE IF NOT EXISTS reviews (
     is_approved TINYINT(1) NOT NULL DEFAULT 0,
     moderation_flag VARCHAR(40) DEFAULT NULL,
     helpful_count INT UNSIGNED NOT NULL DEFAULT 0,
+    -- Soft delete: admin delete stamps this instead of removing the row,
+    -- so it can be restored. Every read path excludes deleted_at IS NOT NULL.
+    deleted_at TIMESTAMP NULL DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_reviews_teacher (teacher_id, is_approved),
+    KEY idx_reviews_deleted_at (deleted_at),
     KEY idx_reviews_created (created_at),
     CONSTRAINT fk_reviews_teacher FOREIGN KEY (teacher_id) REFERENCES teachers (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -144,7 +148,9 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     admin_id INT UNSIGNED DEFAULT NULL,
     action VARCHAR(50) NOT NULL,
-    details VARCHAR(500) DEFAULT NULL,
+    -- TEXT, not VARCHAR: review delete/restore audit rows carry a JSON
+    -- snapshot of the review (comment included).
+    details TEXT DEFAULT NULL,
     ip_address VARCHAR(45) DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
@@ -160,6 +166,7 @@ CREATE TABLE IF NOT EXISTS questions (
     teacher_id INT NOT NULL,
     question TEXT NOT NULL,
     is_approved TINYINT(1) NOT NULL DEFAULT 0,
+    moderation_flag VARCHAR(40) DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_questions_teacher (teacher_id, is_approved),
@@ -172,6 +179,7 @@ CREATE TABLE IF NOT EXISTS question_answers (
     question_id INT UNSIGNED NOT NULL,
     answer TEXT NOT NULL,
     is_approved TINYINT(1) NOT NULL DEFAULT 0,
+    moderation_flag VARCHAR(40) DEFAULT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_answers_question (question_id)

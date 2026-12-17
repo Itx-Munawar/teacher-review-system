@@ -7,6 +7,7 @@ const { PUBLIC_SITE_URL } = require('../config');
 const state = require('../state');
 const { withoutForeignScript } = require('../lib/chatKnowledge');
 const { computeAggregates } = require('../lib/ratings');
+const { notDeleted } = require('../lib/softDelete');
 
 const router = express.Router();
 
@@ -18,9 +19,9 @@ router.get('/sitemap.xml', async (req, res) => {
         const [teachers] = await db.query(`
             SELECT t.id, t.created_at,
                    (SELECT MAX(r.created_at) FROM reviews r
-                     WHERE r.teacher_id = t.id AND r.is_approved = 1) AS last_review,
+                     WHERE r.teacher_id = t.id AND r.is_approved = 1 AND ${notDeleted('r')}) AS last_review,
                    (SELECT COUNT(*) FROM reviews r
-                     WHERE r.teacher_id = t.id AND r.is_approved = 1) AS review_count
+                     WHERE r.teacher_id = t.id AND r.is_approved = 1 AND ${notDeleted('r')}) AS review_count
             FROM teachers t
             ORDER BY t.name
         `);
@@ -39,7 +40,7 @@ router.get('/sitemap.xml', async (req, res) => {
         // commas and fed the fragments to JSON_EXTRACT, which MySQL 8 rejects as
         // invalid JSON - that error took the whole sitemap down with a 500.
         const [courseRows] = await db.query(
-            "SELECT courses FROM reviews WHERE is_approved = 1 AND courses IS NOT NULL AND courses != ''"
+            `SELECT courses FROM reviews WHERE is_approved = 1 AND ${notDeleted()} AND courses IS NOT NULL AND courses != ''`
         );
         const courseCounts = new Map(); // lower-cased name -> { name, count }
         courseRows.forEach((row) => {
@@ -234,8 +235,8 @@ router.get('/seo/teacher/:id', async (req, res) => {
         const teacher = rows[0];
         const [reviews] = await db.query(
             state.starRatingsReady
-                ? 'SELECT courses, quality_rating, is_approved FROM reviews WHERE teacher_id = ? AND is_approved = 1'
-                : 'SELECT courses FROM reviews WHERE teacher_id = ? AND is_approved = 1',
+                ? `SELECT courses, quality_rating, is_approved FROM reviews WHERE teacher_id = ? AND is_approved = 1 AND ${notDeleted()}`
+                : `SELECT courses FROM reviews WHERE teacher_id = ? AND is_approved = 1 AND ${notDeleted()}`,
             [id]
         );
         const aggregates = computeAggregates(reviews.map((r) => ({ ...r, is_approved: 1 })));

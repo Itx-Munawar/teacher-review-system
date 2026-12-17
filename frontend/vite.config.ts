@@ -1,8 +1,32 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
+import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { resolve } from 'node:path';
+import { injectPrecache } from './scripts/precache-sw.mjs';
+
+// After the bundle (and the public/ copy) is written, stamp the hashed
+// JS/CSS list into build/sw.js so the service worker precaches them on
+// install. Without this an offline repeat visit after only one online
+// visit rendered a blank page: the shell was cached, its assets were not.
+function precacheServiceWorker(): Plugin {
+  let outDir = 'build';
+  let root = process.cwd();
+  return {
+    name: 'precache-service-worker',
+    apply: 'build',
+    configResolved(config) {
+      root = config.root;
+      outDir = config.build.outDir;
+    },
+    closeBundle() {
+      const { urls, version } = injectPrecache(resolve(root, outDir));
+      console.log(`[precache-sw] sw.js precaches ${urls.length} hashed assets (version ${version})`);
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), precacheServiceWorker()],
   server: {
     port: 3000,
     proxy: {

@@ -4,7 +4,7 @@ const express = require('express');
 const db = require('../db');
 const { body, validationResult } = require('express-validator');
 const { csrfValidate } = require('../csrf');
-const { sweepExistingReviews, sweepExistingQa } = require('../contentFilter');
+const { sweepExistingReviews, sweepExistingQa, moderationFlagFor } = require('../contentFilter');
 const state = require('../state');
 const { clampInt } = require('../lib/validation');
 const { verifyAdmin } = require('../lib/auth');
@@ -13,6 +13,7 @@ const { invalidateCache } = require('../lib/cache');
 const { invalidateKnowledge } = require('../lib/chatKnowledge');
 const { deleteTeacherSummary } = require('../lib/summaries');
 const { parseStarRating, normalizeReviewRatings } = require('../lib/ratings');
+const { notDeleted, deletedOnly, parentReviewNotDeleted, reviewAuditDetails } = require('../lib/softDelete');
 
 // Any moderation write that changes what the AI may quote: drop the chat
 // knowledge snapshot (rebuilt on next question; the answer cache key is a
@@ -132,12 +133,13 @@ router.get('/api/admin/teachers/:id', verifyAdmin, async (req, res) => {
             return res.status(404).json({ error: 'Teacher not found' });
         }
 
-        // ALL reviews (approved + pending) — admins see everything
+        // ALL live reviews (approved + pending) — admins see everything
+        // except soft-deleted rows, which live in the Deleted view.
         const [reviews] = await db.query(
             `SELECT r.*, t.name as teacher_name
              FROM reviews r
              JOIN teachers t ON r.teacher_id = t.id
-             WHERE r.teacher_id = ?
+             WHERE r.teacher_id = ? AND ${notDeleted('r')}
              ORDER BY (r.moderation_flag = 'sensitive') DESC, (r.moderation_flag = 'bias') DESC, r.created_at DESC`,
             [teacherId]
         );
@@ -295,23 +297,32 @@ router.get('/api/admin/reviews', verifyAdmin, async (req, res) => {
         const limit = Math.min(Math.max(parseInt(req.query.limit) || 50, 1), 100);
         const offset = (page - 1) * limit;
 
-        // Optional moderation filter: ?pending=1 returns only unapproved
-        // rows (used by the dashboard "pending" counter click-through).
+        // Optional moderation filters: ?pending=1 returns only unapproved
+        // rows (used by the dashboard "pending" counter click-through);
+        // ?deleted=1 is the Deleted view (soft-deleted rows, newest deletion
+        // first) where a review can be restored. The default list never
+        // shows soft-deleted rows. Pre-migration ?deleted=1 matches nothing.
         const pendingOnly = req.query.pending === '1' || req.query.pending === 'true';
-        const whereClause = pendingOnly ? 'WHERE r.is_approved = 0' : '';
+        const deletedView = req.query.deleted === '1' || req.query.deleted === 'true';
+        const conditions = [deletedView ? deletedOnly('r') : notDeleted('r')];
+        if (pendingOnly) conditions.push('r.is_approved = 0');
+        const whereClause = `WHERE ${conditions.join(' AND ')}`;
+        const orderBy = deletedView && state.reviewDeletedAtReady
+            ? 'r.deleted_at DESC, r.id DESC'
+            : "(r.moderation_flag = 'sensitive') DESC, (r.moderation_flag = 'bias') DESC, r.created_at DESC";
 
         const [reviews] = await db.query(`
             SELECT r.*, t.name as teacher_name
             FROM reviews r
             JOIN teachers t ON r.teacher_id = t.id
             ${whereClause}
-            ORDER BY (r.moderation_flag = 'sensitive') DESC, (r.moderation_flag = 'bias') DESC, r.created_at DESC
+            ORDER BY ${orderBy}
             LIMIT ${limit} OFFSET ${offset}
         `);
 
-        const [countResult] = pendingOnly
-            ? await db.query('SELECT COUNT(*) as total FROM reviews WHERE is_approved = 0')
-            : await db.query('SELECT COUNT(*) as total FROM reviews');
+        const [countResult] = await db.query(
+            `SELECT COUNT(*) as total FROM reviews r ${whereClause}`
+        );
         const total = countResult[0].total;
         reviews.forEach(normalizeReviewRatings);
 
@@ -330,28 +341,94 @@ router.get('/api/admin/reviews', verifyAdmin, async (req, res) => {
     }
 });
 
+// DELETE /api/admin/reviews/:id - soft-delete a review: stamp deleted_at so
+// it disappears from every public/admin read path but can be restored from
+// the Deleted view. Replies and helpful votes are kept (they are hidden via
+// the parent and come back on restore). Before the deleted_at column exists
+// (first seconds after deploy) this falls back to the old hard DELETE.
+// Either way the audit log keeps a JSON snapshot of the review.
 router.delete('/api/admin/reviews/:id', verifyAdmin, csrfValidate, async (req, res) => {
     try {
         const reviewId = Number.parseInt(req.params.id, 10);
         if (!Number.isInteger(reviewId) || reviewId < 1) {
             return res.status(400).json({ error: 'Invalid review ID' });
         }
-        if (state.reviewRepliesReady) {
-            await db.query('DELETE FROM review_replies WHERE review_id = ?', [reviewId]);
+        const [rows] = await db.query(
+            `SELECT * FROM reviews WHERE id = ? AND ${notDeleted()}`,
+            [reviewId]
+        );
+        if (rows.length === 0) return res.status(404).json({ error: 'Review not found' });
+        const review = rows[0];
+
+        if (state.reviewDeletedAtReady) {
+            const [result] = await db.query(
+                'UPDATE reviews SET deleted_at = NOW() WHERE id = ? AND deleted_at IS NULL',
+                [reviewId]
+            );
+            if (result.affectedRows === 0) return res.status(404).json({ error: 'Review not found' });
+        } else {
+            if (state.reviewRepliesReady) {
+                await db.query('DELETE FROM review_replies WHERE review_id = ?', [reviewId]);
+            }
+            if (state.reviewVotesReady) {
+                await db.query('DELETE FROM review_votes WHERE review_id = ?', [reviewId]);
+            }
+            const [result] = await db.query('DELETE FROM reviews WHERE id = ?', [reviewId]);
+            if (result.affectedRows === 0) return res.status(404).json({ error: 'Review not found' });
         }
-        if (state.reviewVotesReady) {
-            await db.query('DELETE FROM review_votes WHERE review_id = ?', [reviewId]);
-        }
-        const [owners] = await db.query('SELECT teacher_id FROM reviews WHERE id = ?', [reviewId]);
-        const [result] = await db.query('DELETE FROM reviews WHERE id = ?', [reviewId]);
-        if (result.affectedRows === 0) return res.status(404).json({ error: 'Review not found' });
-        await createAuditLog(req.admin.id, 'DELETE_REVIEW', `Deleted review ID: ${reviewId}`, req.ip);
+        await createAuditLog(
+            req.admin.id,
+            'DELETE_REVIEW',
+            reviewAuditDetails(review, { softDelete: state.reviewDeletedAtReady }),
+            req.ip
+        );
         // Without this the public review_count stays cached for up to 60s.
         invalidateCache('teachers');
-        invalidateTeacherAi(owners.map((r) => r.teacher_id));
-        res.json({ success: true, message: 'Review deleted successfully' });
+        invalidateTeacherAi([review.teacher_id]);
+        res.json({
+            success: true,
+            soft_deleted: state.reviewDeletedAtReady,
+            message: state.reviewDeletedAtReady
+                ? 'Review deleted - it can be restored from Deleted reviews'
+                : 'Review deleted successfully'
+        });
     } catch (error) {
         console.error('Error deleting review:', error);
+        res.status(500).json({ error: 'Database error' });
+    }
+});
+
+// POST /api/admin/reviews/:id/restore - undo a soft delete. The review
+// returns exactly as it was (approval state, replies and helpful votes were
+// never touched); the audit log keeps the same snapshot shape as delete.
+router.post('/api/admin/reviews/:id/restore', verifyAdmin, csrfValidate, async (req, res) => {
+    try {
+        const reviewId = Number.parseInt(req.params.id, 10);
+        if (!Number.isInteger(reviewId) || reviewId < 1) {
+            return res.status(400).json({ error: 'Invalid review ID' });
+        }
+        if (!state.reviewDeletedAtReady) {
+            return res.status(503).json({ error: 'Restore is not available yet. Please try again shortly.' });
+        }
+        const [rows] = await db.query(
+            'SELECT * FROM reviews WHERE id = ? AND deleted_at IS NOT NULL',
+            [reviewId]
+        );
+        if (rows.length === 0) return res.status(404).json({ error: 'Deleted review not found' });
+        const review = rows[0];
+
+        const [result] = await db.query(
+            'UPDATE reviews SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL',
+            [reviewId]
+        );
+        if (result.affectedRows === 0) return res.status(404).json({ error: 'Deleted review not found' });
+
+        await createAuditLog(req.admin.id, 'RESTORE_REVIEW', reviewAuditDetails(review), req.ip);
+        invalidateCache('teachers');
+        invalidateTeacherAi([review.teacher_id]);
+        res.json({ success: true, message: 'Review restored' });
+    } catch (error) {
+        console.error('Error restoring review:', error);
         res.status(500).json({ error: 'Database error' });
     }
 });
@@ -379,8 +456,8 @@ router.put('/api/admin/reviews/:id', verifyAdmin, csrfValidate, [
         const sanitizedComment = comment ? comment.trim().slice(0, 1000) : undefined;
         const sanitizedName = user_name ? user_name.trim().slice(0, 100) : undefined;
 
-        // Check if review exists
-        const [existing] = await db.query('SELECT id, teacher_id FROM reviews WHERE id = ?', [reviewId]);
+        // Check if review exists (soft-deleted rows 404: restore first)
+        const [existing] = await db.query(`SELECT id, teacher_id FROM reviews WHERE id = ? AND ${notDeleted()}`, [reviewId]);
         if (existing.length === 0) return res.status(404).json({ error: 'Review not found' });
 
         // Build the update query dynamically
@@ -414,7 +491,7 @@ router.put('/api/admin/reviews/:id', verifyAdmin, csrfValidate, [
             return res.status(400).json({ error: 'No fields to update' });
         }
 
-        await db.query(`UPDATE reviews SET ${updates.join(', ')} WHERE id = ?`, [...updateVals, reviewId]);
+        await db.query(`UPDATE reviews SET ${updates.join(', ')} WHERE id = ? AND ${notDeleted()}`, [...updateVals, reviewId]);
         await createAuditLog(req.admin.id, is_approved !== undefined ? is_approved ? 'APPROVE_REVIEW' : 'REJECT_REVIEW' : 'EDIT_REVIEW', `Review ID: ${reviewId} ${is_approved !== undefined ? is_approved ? 'approved' : 'rejected' : 'edited'}`, req.ip);
         // Approval changes review_count on the public list; drop the cached copy.
         invalidateCache('teachers');
@@ -437,7 +514,7 @@ router.put('/api/admin/reviews/:id', verifyAdmin, csrfValidate, [
 router.post('/api/admin/filter-reviews', verifyAdmin, csrfValidate, async (req, res) => {
     try {
         const dryRun = String(req.query.dryRun) === 'true' || (req.body && req.body.dryRun === true);
-        const result = await sweepExistingReviews(db, { dryRun });
+        const result = await sweepExistingReviews(db, { dryRun, excludeDeleted: state.reviewDeletedAtReady });
         if (!dryRun) {
             if (result.toQueue > 0) {
                 invalidateCache('teachers');
@@ -482,7 +559,7 @@ router.post('/api/admin/filter-reviews', verifyAdmin, csrfValidate, async (req, 
 router.post('/api/admin/filter-qa', verifyAdmin, csrfValidate, async (req, res) => {
     try {
         const dryRun = String(req.query.dryRun) === 'true' || (req.body && req.body.dryRun === true);
-        const result = await sweepExistingQa(db, { dryRun });
+        const result = await sweepExistingQa(db, { dryRun, persistModerationFlag: state.qaModerationColumnReady });
         if (!dryRun) {
             if (result.questions.toQueue > 0 || result.answers.toQueue > 0) invalidateKnowledge();
             await markMigration(QA_SWEEP_MARKER, JSON.stringify({ questions: result.questions.toQueue, answers: result.answers.toQueue }))
@@ -513,12 +590,15 @@ router.get('/api/admin/questions', verifyAdmin, async (req, res) => {
         const limit = clampInt(req.query.limit, 50, 1, 100);
         const offset = (page - 1) * limit;
 
+        const flagOrder = state.qaModerationColumnReady
+            ? "(q.moderation_flag = 'sensitive') DESC, (q.moderation_flag = 'bias') DESC, (q.moderation_flag IS NOT NULL) DESC, "
+            : '';
         const [questions] = await db.query(`
             SELECT q.*, t.name as teacher_name,
                    (SELECT COUNT(*) FROM question_answers a WHERE a.question_id = q.id) as answer_count
             FROM questions q
             JOIN teachers t ON q.teacher_id = t.id
-            ORDER BY q.created_at DESC
+            ORDER BY ${flagOrder}q.created_at DESC
             LIMIT ${limit} OFFSET ${offset}
         `);
 
@@ -532,7 +612,7 @@ router.get('/api/admin/questions', verifyAdmin, async (req, res) => {
         if (questionIds.length > 0) {
             const placeholders = questionIds.map(() => '?').join(',');
             const [answers] = await db.query(
-                `SELECT id, question_id, answer, is_approved, created_at FROM question_answers WHERE question_id IN (${placeholders}) ORDER BY created_at ASC`,
+                `SELECT id, question_id, answer, is_approved, ${state.qaModerationColumnReady ? 'moderation_flag' : 'NULL AS moderation_flag'}, created_at FROM question_answers WHERE question_id IN (${placeholders}) ORDER BY created_at ASC`,
                 questionIds
             );
             for (const answer of answers) {
@@ -594,6 +674,10 @@ router.put('/api/admin/questions/:id', verifyAdmin, csrfValidate, [
         if (sanitizedQuestion !== undefined) {
             updates.push('question = ?');
             updateVals.push(sanitizedQuestion);
+            if (state.qaModerationColumnReady) {
+                updates.push('moderation_flag = ?');
+                updateVals.push(moderationFlagFor(sanitizedQuestion));
+            }
         }
         if (is_approved !== undefined) {
             updates.push('is_approved = ?');
@@ -635,6 +719,10 @@ router.put('/api/admin/answers/:id', verifyAdmin, csrfValidate, [
         if (sanitizedAnswer !== undefined) {
             updates.push('answer = ?');
             updateVals.push(sanitizedAnswer);
+            if (state.qaModerationColumnReady) {
+                updates.push('moderation_flag = ?');
+                updateVals.push(moderationFlagFor(sanitizedAnswer));
+            }
         }
         if (is_approved !== undefined) {
             updates.push('is_approved = ?');
@@ -689,8 +777,11 @@ router.get('/api/admin/replies', verifyAdmin, async (req, res) => {
         const limit = clampInt(req.query.limit, 20, 1, 100);
         const offset = (page - 1) * limit;
         const status = ['pending', 'approved', 'all'].includes(req.query.status) ? req.query.status : 'pending';
-        const where = status === 'pending' ? 'WHERE rp.is_approved = 0'
-            : status === 'approved' ? 'WHERE rp.is_approved = 1' : '';
+        const statusWhere = status === 'pending' ? 'rp.is_approved = 0'
+            : status === 'approved' ? 'rp.is_approved = 1' : '1=1';
+        // Replies under a soft-deleted review are hidden with it (and come
+        // back on restore); orphan replies stay visible as before.
+        const where = `WHERE ${statusWhere} AND ${parentReviewNotDeleted('rp')}`;
 
         const [replies] = await db.query(
             `SELECT rp.id, rp.review_id, rp.reply, rp.user_name, rp.is_approved, rp.moderation_flag, rp.created_at,
@@ -751,7 +842,10 @@ router.put('/api/admin/replies/:id', verifyAdmin, csrfValidate, [
         }
         if (updates.length === 0) return res.status(400).json({ error: 'No fields to update' });
 
-        const [result] = await db.query(`UPDATE review_replies SET ${updates.join(', ')} WHERE id = ?`, [...values, replyId]);
+        const [result] = await db.query(
+            `UPDATE review_replies rp SET ${updates.map((u) => `rp.${u}`).join(', ')} WHERE rp.id = ? AND ${parentReviewNotDeleted('rp')}`,
+            [...values, replyId]
+        );
         if (result.affectedRows === 0) return res.status(404).json({ error: 'Reply not found' });
 
         const approved = is_approved === undefined ? undefined : values[values.length - 1] === 1;
@@ -782,8 +876,8 @@ router.post('/api/admin/replies/bulk', verifyAdmin, csrfValidate, [
         const placeholders = ids.map(() => '?').join(',');
         const { action } = req.body;
         const [result] = action === 'delete'
-            ? await db.query(`DELETE FROM review_replies WHERE id IN (${placeholders})`, ids)
-            : await db.query(`UPDATE review_replies SET is_approved = ? WHERE id IN (${placeholders})`, [action === 'approve' ? 1 : 0, ...ids]);
+            ? await db.query(`DELETE rp FROM review_replies rp WHERE rp.id IN (${placeholders}) AND ${parentReviewNotDeleted('rp')}`, ids)
+            : await db.query(`UPDATE review_replies rp SET rp.is_approved = ? WHERE rp.id IN (${placeholders}) AND ${parentReviewNotDeleted('rp')}`, [action === 'approve' ? 1 : 0, ...ids]);
         const auditAction = { approve: 'BULK_APPROVE_REPLIES', hide: 'BULK_HIDE_REPLIES', delete: 'BULK_DELETE_REPLIES' }[action];
         await createAuditLog(req.admin.id, auditAction, `Replies: ${ids.join(', ')}`.slice(0, 1000), req.ip);
         invalidateCache('teachers');
@@ -800,7 +894,10 @@ router.delete('/api/admin/replies/:id', verifyAdmin, csrfValidate, async (req, r
     try {
         const replyId = Number.parseInt(req.params.id, 10);
         if (!Number.isInteger(replyId) || replyId < 1) return res.status(400).json({ error: 'Invalid reply ID' });
-        const [result] = await db.query('DELETE FROM review_replies WHERE id = ?', [replyId]);
+        const [result] = await db.query(
+            `DELETE rp FROM review_replies rp WHERE rp.id = ? AND ${parentReviewNotDeleted('rp')}`,
+            [replyId]
+        );
         if (result.affectedRows === 0) return res.status(404).json({ error: 'Reply not found' });
         await createAuditLog(req.admin.id, 'DELETE_REPLY', `Deleted reply ID: ${replyId}`, req.ip);
         invalidateCache('teachers');
@@ -824,10 +921,10 @@ router.post('/api/admin/reviews/bulk', verifyAdmin, csrfValidate, [
         if (cleanIds.length === 0) return res.status(400).json({ error: 'No valid review ids' });
 
         const placeholders = cleanIds.map(() => '?').join(',');
-        const [owners] = await db.query(`SELECT DISTINCT teacher_id FROM reviews WHERE id IN (${placeholders})`, cleanIds);
+        const [owners] = await db.query(`SELECT DISTINCT teacher_id FROM reviews WHERE id IN (${placeholders}) AND ${notDeleted()}`, cleanIds);
         const approved = action === 'approve' ? 1 : 0;
         const [result] = await db.query(
-            `UPDATE reviews SET is_approved = ? WHERE id IN (${placeholders})`,
+            `UPDATE reviews SET is_approved = ? WHERE id IN (${placeholders}) AND ${notDeleted()}`,
             [approved, ...cleanIds]
         );
         await createAuditLog(

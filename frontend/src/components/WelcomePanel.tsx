@@ -2,6 +2,8 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import Icon from './Icon';
 import { HeroStats, HeroTitle, ProofCluster } from './HomeHero';
+import LazySection from './LazySection';
+import NeedsReviewSection from './NeedsReviewSection';
 import { useHomeStats } from '../hooks/useHomeStats';
 import { openChat } from '../utils/chatEvents';
 import type { Teacher } from '../types';
@@ -12,10 +14,11 @@ interface WelcomePanelProps {
     totalTeachersCount?: number;
     chatEnabled?: boolean;
     onFindTeacher?: () => void;
+    onTeacherClick?: (teacher: Teacher) => void;
 }
 
 /** Start page shown in the main column when no teacher is open. */
-const WelcomePanel: React.FC<WelcomePanelProps> = ({ departments, teachers = [], totalTeachersCount = 0, chatEnabled = false, onFindTeacher }) => {
+const WelcomePanel: React.FC<WelcomePanelProps> = ({ departments, teachers = [], totalTeachersCount = 0, chatEnabled = false, onFindTeacher, onTeacherClick }) => {
     const stats = useHomeStats();
     return (
         <div className="welcome-message home-hero">
@@ -55,6 +58,12 @@ const WelcomePanel: React.FC<WelcomePanelProps> = ({ departments, teachers = [],
                     </div>
                 </div>
             )}
+            {/* Below the fold and lazy: zero-review teachers who need a first
+                review. Renders nothing until its (idle-loaded) data arrives,
+                and hides itself when every teacher has a review. */}
+            <LazySection className="needs-review-lazy">
+                <NeedsReviewSection onTeacherClick={onTeacherClick} />
+            </LazySection>
         </div>
     );
 };

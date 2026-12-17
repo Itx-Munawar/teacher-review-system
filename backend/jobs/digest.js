@@ -4,6 +4,7 @@ const db = require('../db');
 const { PUBLIC_SITE_URL } = require('../config');
 const { logJson } = require('../lib/log');
 const { sendEmail } = require('../lib/email');
+const { notDeleted, parentReviewNotDeleted } = require('../lib/softDelete');
 
 // ========== DAILY MODERATION DIGEST ==========
 // The free-tier backend sleeps, so pending items sit unseen until someone
@@ -26,13 +27,13 @@ const sendModerationDigest = async (force = false) => {
         );
         if (marker.length > 0 && !force) return;
 
-        const [pendingReviews] = await db.query('SELECT COUNT(*) as count FROM reviews WHERE is_approved = 0');
+        const [pendingReviews] = await db.query(`SELECT COUNT(*) as count FROM reviews WHERE is_approved = 0 AND ${notDeleted()}`);
         const [pendingQuestions] = await db.query('SELECT COUNT(*) as count FROM questions WHERE is_approved = 0');
         const [pendingAnswers] = await db.query('SELECT COUNT(*) as count FROM question_answers WHERE is_approved = 0');
         const [pendingCourses] = await db.query("SELECT COUNT(*) as count FROM custom_courses WHERE status = 'pending'");
         let pendingReplies = 0;
         try {
-            const [rep] = await db.query('SELECT COUNT(*) as count FROM review_replies WHERE is_approved = 0');
+            const [rep] = await db.query(`SELECT COUNT(*) as count FROM review_replies rp WHERE rp.is_approved = 0 AND ${parentReviewNotDeleted('rp')}`);
             pendingReplies = rep[0].count || 0;
         } catch (_) { /* table may not exist yet */ }
 

@@ -5,6 +5,7 @@
 const db = require('../db');
 const state = require('../state');
 const { logJson } = require('./log');
+const { notDeleted, parentReviewNotDeleted } = require('./softDelete');
 
 const RETENTION_DAYS = 400;
 // Days are counted in Pakistan time so "today" matches the students' day.
@@ -85,7 +86,7 @@ const getAnalytics = async (days) => {
     const [viewRows] = await db.query(`SELECT day, SUM(views) AS views FROM teacher_views_daily WHERE day >= ${since} GROUP BY day ORDER BY day`);
     const [reviewRows] = await db.query(
         `SELECT DATE(created_at) AS day, COUNT(*) AS reviews
-         FROM reviews WHERE created_at >= ${sinceTs} GROUP BY DATE(created_at) ORDER BY DATE(created_at)`,
+         FROM reviews WHERE created_at >= ${sinceTs} AND ${notDeleted()} GROUP BY DATE(created_at) ORDER BY DATE(created_at)`,
         [days]
     );
 
@@ -109,7 +110,7 @@ const getAnalytics = async (days) => {
 
     const [topTeachers] = await db.query(
         `SELECT t.id, t.name, t.department, SUM(v.views) AS views,
-                (SELECT COUNT(*) FROM reviews r WHERE r.teacher_id = t.id AND r.is_approved = 1) AS reviews
+                (SELECT COUNT(*) FROM reviews r WHERE r.teacher_id = t.id AND r.is_approved = 1 AND ${notDeleted('r')}) AS reviews
          FROM teacher_views_daily v JOIN teachers t ON t.id = v.teacher_id
          WHERE v.day >= ${since}
          GROUP BY t.id, t.name, t.department
@@ -120,7 +121,7 @@ const getAnalytics = async (days) => {
     const [needsReviews] = await db.query(
         `SELECT * FROM (
             SELECT t.id, t.name, t.department, SUM(v.views) AS views,
-                   (SELECT COUNT(*) FROM reviews r WHERE r.teacher_id = t.id AND r.is_approved = 1) AS reviews
+                   (SELECT COUNT(*) FROM reviews r WHERE r.teacher_id = t.id AND r.is_approved = 1 AND ${notDeleted('r')}) AS reviews
             FROM teacher_views_daily v JOIN teachers t ON t.id = v.teacher_id
             WHERE v.day >= ${since}
             GROUP BY t.id, t.name, t.department
@@ -138,7 +139,7 @@ const getAnalytics = async (days) => {
                 COALESCE(SUM(rc.n), 0) AS reviews,
                 COALESCE(SUM(vc.views), 0) AS views
          FROM teachers t
-         LEFT JOIN (SELECT teacher_id, COUNT(*) AS n FROM reviews WHERE is_approved = 1 GROUP BY teacher_id) rc ON rc.teacher_id = t.id
+         LEFT JOIN (SELECT teacher_id, COUNT(*) AS n FROM reviews WHERE is_approved = 1 AND ${notDeleted()} GROUP BY teacher_id) rc ON rc.teacher_id = t.id
          LEFT JOIN (SELECT teacher_id, SUM(views) AS views FROM teacher_views_daily WHERE day >= ${since} GROUP BY teacher_id) vc ON vc.teacher_id = t.id
          GROUP BY t.department
          ORDER BY teachers DESC`
@@ -148,9 +149,9 @@ const getAnalytics = async (days) => {
     const totals = {
         visits: num(daily, 'visits'),
         teacher_views: num(daily, 'teacher_views'),
-        reviews_submitted: await safeCount(`SELECT COUNT(*) AS n FROM reviews WHERE created_at >= ${sinceTs}`, [days]),
-        replies_submitted: state.reviewRepliesReady ? await safeCount(`SELECT COUNT(*) AS n FROM review_replies WHERE created_at >= ${sinceTs}`, [days]) : 0,
-        helpful_votes: state.reviewVotesReady ? await safeCount(`SELECT COUNT(*) AS n FROM review_votes WHERE created_at >= ${sinceTs}`, [days]) : 0,
+        reviews_submitted: await safeCount(`SELECT COUNT(*) AS n FROM reviews WHERE created_at >= ${sinceTs} AND ${notDeleted()}`, [days]),
+        replies_submitted: state.reviewRepliesReady ? await safeCount(`SELECT COUNT(*) AS n FROM review_replies rp WHERE rp.created_at >= ${sinceTs} AND ${parentReviewNotDeleted('rp')}`, [days]) : 0,
+        helpful_votes: state.reviewVotesReady ? await safeCount(`SELECT COUNT(*) AS n FROM review_votes rv WHERE rv.created_at >= ${sinceTs} AND ${parentReviewNotDeleted('rv')}`, [days]) : 0,
         questions_asked: await safeCount(`SELECT COUNT(*) AS n FROM questions WHERE created_at >= ${sinceTs}`, [days]),
     };
 

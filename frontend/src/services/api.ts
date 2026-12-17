@@ -288,6 +288,16 @@ export const deleteReview = (id: number) => {
     return api.delete(`/admin/reviews/${id}`);
 };
 
+/** Soft-deleted reviews (Deleted view), newest deletion first. */
+export const getAdminDeletedReviews = (page: number = 1, limit: number = 50) => {
+    return api.get(`/admin/reviews?page=${page}&limit=${limit}&deleted=1`);
+};
+
+/** Undo a soft delete. */
+export const restoreReview = (id: number) => {
+    return api.post(`/admin/reviews/${id}/restore`, {});
+};
+
 export const bulkReviewDecision = (ids: number[], action: 'approve' | 'reject') => {
     return api.post('/admin/reviews/bulk', { ids, action });
 };
