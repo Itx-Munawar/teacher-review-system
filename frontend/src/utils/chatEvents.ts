@@ -5,7 +5,7 @@ export const openChat = () => {
     window.dispatchEvent(new CustomEvent(OPEN_CHAT_EVENT));
 };
 
-/* ---- the cat's mood, shared with the "Ask AI" bottom-nav tab ----
+/* ---- the cat's mood, shared with the "Ask Mano" bottom-nav tab ----
    The chat widget publishes its mood here; the tab icon (rendered by
    BottomNav through iconNode) subscribes. No portals, no DOM hacks. */
 export type ChatTabMood = 'idle' | 'thinking' | 'happy';

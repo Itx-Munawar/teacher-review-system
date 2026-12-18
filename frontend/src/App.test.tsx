@@ -266,8 +266,8 @@ describe('App — search (regression)', () => {
         renderApp();
 
         await waitFor(() => expect(screen.getByText('2/3 selected')).toBeInTheDocument());
-        expect(screen.getByText(/Umer Usman ✕/)).toBeInTheDocument();
-        expect(screen.getByText(/Waqar Ashiq ✕/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Remove Umer Usman from comparison/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Remove Waqar Ashiq from comparison/ })).toBeInTheDocument();
     });
 
     it('has a skip link to the main landmark', () => {

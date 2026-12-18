@@ -36,7 +36,7 @@ const WelcomePanel: React.FC<WelcomePanelProps> = ({ departments, teachers = [],
                 {chatEnabled && (
                     <button type="button" className="home-cta home-cta-secondary" onClick={openChat}>
                         <Icon name="message-circle" size={16} />
-                        Ask AI about a teacher
+                        Ask Mano about a teacher
                     </button>
                 )}
             </div>

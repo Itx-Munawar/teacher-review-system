@@ -19,7 +19,7 @@ const ok = (reply: string, teachers = [] as { id: number; name: string; departme
     Promise.resolve({ data: { reply, teachers } } as Awaited<ReturnType<typeof sendChatMessage>>);
 
 const openAndAsk = (text: string) => {
-    fireEvent.click(screen.getByRole('button', { name: /ask the review assistant/i }));
+    fireEvent.click(screen.getByRole('button', { name: /ask mano/i }));
     fireEvent.change(screen.getByRole('textbox'), { target: { value: text } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 };
@@ -100,7 +100,7 @@ describe('ChatWidget', () => {
         ]));
         mockedSend.mockReturnValue(ok('Umer answer'));
         render(<ChatWidget pageTeacher={null} onOpenTeacher={() => {}} />);
-        fireEvent.click(screen.getByRole('button', { name: /ask the review assistant/i }));
+        fireEvent.click(screen.getByRole('button', { name: /ask mano/i }));
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         await waitFor(() => expect(screen.getByText('Umer answer')).toBeInTheDocument());
         expect(mockedSend).toHaveBeenCalledWith({ message: 'umer usman?', history: [], teacherId: null });
@@ -150,12 +150,12 @@ describe('ChatWidget', () => {
         expect(screen.queryByRole('button', { name: 'Helpful answer' })).toBeNull();
     });
 
-    it('puts the cat inside the mobile "Ask AI" tab, and tapping the cat opens the chat', async () => {
+    it('puts the cat inside the mobile "Ask Mano" tab, and tapping the cat opens the chat', async () => {
         const onTab = vi.fn(openChat);
         const { container } = render(
             <>
                 <ChatWidget pageTeacher={null} onOpenTeacher={() => {}} />
-                <BottomNav items={[{ key: 'ai', label: 'Ask AI', icon: 'message-circle', iconNode: <ChatTabCat />, onClick: onTab }]} />
+                <BottomNav items={[{ key: 'ai', label: 'Ask Mano', icon: 'message-circle', iconNode: <ChatTabCat />, onClick: onTab }]} />
             </>,
         );
         const tab = container.querySelector('.bottom-nav-item[data-key="ai"]') as HTMLElement;
@@ -167,7 +167,7 @@ describe('ChatWidget', () => {
         // A tap on the cat itself reaches the tab button (the old portal swallowed it).
         fireEvent.click(cat);
         expect(onTab).toHaveBeenCalledTimes(1);
-        await screen.findByRole('dialog', { name: 'Review assistant' });
+        await screen.findByRole('dialog', { name: 'Mano' });
     });
 
     it('the tab cat mirrors the chat mood while an answer is on its way', async () => {
@@ -183,17 +183,17 @@ describe('ChatWidget', () => {
 
     it('Escape closes the panel and focus returns to the launcher', async () => {
         render(<ChatWidget pageTeacher={null} onOpenTeacher={() => {}} />);
-        const launcher = screen.getByRole('button', { name: /ask the review assistant/i });
+        const launcher = screen.getByRole('button', { name: /ask mano/i });
         expect(launcher).toHaveAttribute('aria-haspopup', 'dialog');
         launcher.focus();
         fireEvent.click(launcher);
 
-        const panel = screen.getByRole('dialog', { name: /review assistant/i });
+        const panel = screen.getByRole('dialog', { name: /mano/i });
         expect(panel).toHaveAttribute('aria-modal', 'false');
         await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox')));
 
         fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
         expect(screen.queryByRole('dialog')).toBeNull();
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: /ask the review assistant/i }));
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: /ask mano/i }));
     });
 });

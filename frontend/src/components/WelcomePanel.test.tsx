@@ -54,7 +54,7 @@ describe('WelcomePanel hero', () => {
         expect(container.textContent).toContain('203 teachers');
     });
 
-    it('Find a teacher calls back and Ask AI opens the chat', async () => {
+    it('Find a teacher calls back and Ask Mano opens the chat', async () => {
         const onFindTeacher = vi.fn();
         const opened = vi.fn();
         window.addEventListener(OPEN_CHAT_EVENT, opened);
@@ -66,7 +66,7 @@ describe('WelcomePanel hero', () => {
         window.removeEventListener(OPEN_CHAT_EVENT, opened);
     });
 
-    it('hides Ask AI when chat is off and states the reviewed count as plain text, no photo stack', async () => {
+    it('hides Ask Mano when chat is off and states the reviewed count as plain text, no photo stack', async () => {
         await render({ teachers: [teacher(1, 9), teacher(2, 7), teacher(3, 5), teacher(4, 0), teacher(5, 8, false)] });
         expect(container.querySelector('.home-cta-secondary')).toBeNull();
         expect(container.querySelectorAll('.home-proof-face').length).toBe(0);

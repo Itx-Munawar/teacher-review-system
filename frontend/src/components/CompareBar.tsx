@@ -24,7 +24,7 @@ const CompareBar: React.FC<CompareBarProps> = ({ compareList, compareLoading, to
                         aria-label={`Remove ${t.name} from comparison`}
                         title="Remove"
                     >
-                        {t.name} ✕
+                        <span className="compare-bar-name-text">{t.name}</span> <span aria-hidden="true">✕</span>
                     </button>
                 ))}
             </div>

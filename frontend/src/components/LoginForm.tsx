@@ -37,7 +37,6 @@ const LoginForm = memo(({
                     value={adminUsername}
                     onChange={(e) => setAdminUsername(e.target.value)}
                     required
-                    autoFocus
                 />
                 <input
                     type="password"

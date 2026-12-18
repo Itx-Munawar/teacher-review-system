@@ -94,7 +94,7 @@ const QASection: React.FC<QASectionProps> = ({ teacherId, teacherName }) => {
             <div className="qa-header">
                 <h3>
                     <Icon name="message-square" size={20} className="qa-header-icon" />
-                    <span>Ask about {teacherName}</span>
+                    <span>Questions about {teacherName}</span>
                 </h3>
                 {!showAskForm ? (
                     <button type="button" onClick={() => setShowAskForm(true)} className="btn-write-review qa-ask-btn" aria-expanded={showAskForm}>

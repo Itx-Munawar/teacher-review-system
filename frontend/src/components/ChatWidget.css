@@ -359,3 +359,29 @@
     .chat-feedback-note { font-size: 0.75rem; }
     .chat-header { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
 }
+
+/* Mobile audit round 2 (2026-12-18): Mano header + scroll/landscape fixes. */
+.chat-header p { color: rgba(255, 255, 255, 0.84); }
+.chat-messages { overscroll-behavior: contain; }
+@media (max-width: 640px) {
+    /* Subtitle ("Your review assistant cat — …" / teacher name) may wrap to
+       two lines instead of truncating mid-name. */
+    .chat-header p { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
+    .chat-panel { box-shadow: none; }
+}
+/* Landscape phones: full-screen sheet like portrait (was a 280px box). */
+@media (pointer: coarse) and (max-height: 500px) {
+    .chat-panel {
+        inset: 0;
+        width: 100%;
+        height: 100dvh;
+        border: none;
+        border-radius: 0;
+    }
+    .chat-input { font-size: 16px; }
+    .chat-disclaimer { font-size: 0.75rem; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+    .chat-header { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+    .chat-icon-btn { min-width: 44px; height: 44px; }
+    .chat-send-btn { width: 44px; height: 44px; }
+    .chat-suggestion, .chat-teacher-chip { min-height: 44px; }
+}

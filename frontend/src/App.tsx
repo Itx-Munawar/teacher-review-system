@@ -1172,7 +1172,7 @@ const App: React.FC = () => {
                 items={[
                     { key: 'home', label: 'Home', icon: 'home', active: !isComparing && !showQnA && !selectedTeacher, onClick: handleTabHome },
                     { key: 'qna', label: 'Q&A', icon: 'message-square', active: showQnA, onClick: handleOpenQnA },
-                    ...(chatEnabled ? [{ key: 'ai', label: 'Ask AI', icon: 'message-circle' as const, iconNode: <ChatTabCat />, onClick: openChat }] : []),
+                    ...(chatEnabled ? [{ key: 'ai', label: 'Ask Mano', icon: 'message-circle' as const, iconNode: <ChatTabCat />, onClick: openChat }] : []),
                     { key: 'compare', label: 'Compare', icon: 'compare', active: isComparing, onClick: handleTabCompare },
                 ]}
             />

@@ -12427,3 +12427,254 @@ html[data-theme='dark'] body .teacher-detail .course-chip.active {
     color: #ffffff;
     border-color: #2c4a94;
 }
+
+/* ==========================================================================
+   MOBILE AUDIT ROUND 2 (2026-12-18)
+   Measured at 320/360/390/430px + landscape, light + dark, across home,
+   detail, form, compare, chat, admin, department/course, Q&A, modals.
+   Fixes real gaps only; desktop layout untouched (every rule is either a
+   colour correction that also helps desktop, or scoped to <=768px /
+   coarse-pointer short-height landscape phones).
+   ========================================================================== */
+
+/* ---- 1. Invisible text: orphaned dark-layer colours on light surfaces ----
+   A later "flat" layer recoloured these surfaces to white/paper but the
+   near-white text colours from the old dark-glass layer survived, so toast
+   messages and recent searches rendered white-on-white. */
+html body .toast-message { color: var(--ink); }
+html body .toast-icon { color: var(--gold-deep); }
+html body .toast-success .toast-icon { color: #1e7a46; }
+html body .toast-error .toast-icon { color: #b3261e; }
+html body .toast-dismiss { color: var(--muted); }
+html body .toast-dismiss:hover { color: var(--ink); }
+html body .autocomplete-recent-text { color: var(--ink-soft); }
+html body .autocomplete-remove-btn { color: var(--muted); }
+/* The remove x was hover-only: invisible (but tappable) on touch. */
+@media (hover: none), (pointer: coarse) {
+    html body .autocomplete-remove-btn { opacity: 0.65; }
+}
+
+/* ---- 2. Dark-mode text that stayed dark-on-dark ---- */
+html[data-theme='dark'] body .review-reply-author { color: var(--ink); }
+html[data-theme='dark'] body .review-reply-text { color: var(--ink-soft); }
+html[data-theme='dark'] body .qa-reply-btn { color: var(--gold-deep); }
+html[data-theme='dark'] body .review-date,
+html[data-theme='dark'] body .teacher-detail .review-date,
+html[data-theme='dark'] body .qa-question .review-date,
+html[data-theme='dark'] body .qa-answer .review-date { color: var(--muted); }
+html[data-theme='dark'] body .autocomplete-recent-text { color: var(--ink-soft); }
+html[data-theme='dark'] body .toast-success .toast-icon { color: #4ade80; }
+html[data-theme='dark'] body .toast-error .toast-icon { color: #f87171; }
+
+/* ---- 3. Contrast: gold rating text + dates + WhatsApp green (light) ----
+   #b97a1e on white measured 3.58:1 at 13px; #8a5a10 is ~5.4:1 and still
+   reads as the same gold. Stars themselves stay bright (non-text). */
+html body .teacher-rating-avg,
+html body .teacher-rating-line,
+html body .review-rating-text { color: #8a5a10; }
+html[data-theme='dark'] body .teacher-rating-avg,
+html[data-theme='dark'] body .teacher-rating-line,
+html[data-theme='dark'] body .review-rating-text { color: #f0b95a; }
+html body .review-date,
+html body .qa-question .review-date,
+html body .qa-answer .review-date { color: #5b6b82; }
+html body .share-prompt-whatsapp { background: #0f7a3e; border-color: #0c6634; }
+
+/* ---- 4. Admin tabs collided on phones ----
+   flex:1 + min-width:auto let 10 tabs overflow into each other (labels
+   overlapped, spilling outside the tab bar). Wrap them into a tidy grid. */
+@media (max-width: 768px) {
+    html body .admin-tabs { flex-wrap: wrap; gap: 4px; }
+    html body .admin-tab {
+        flex: 1 1 30%;
+        min-width: 0;
+        min-height: 44px;
+        padding: 8px 6px;
+        white-space: nowrap;
+        font-size: 0.8125rem;
+    }
+    html body .admin-tab svg { flex: 0 0 auto; }
+    /* Dashboard counters + logout: keep counters two-up, logout full width. */
+    html body .admin-stats { flex-wrap: wrap; }
+}
+
+/* ---- 5. Compare bar: 3 long names covered ~45% of the screen ----
+   Chips now sit two-up and truncate; the page gains bottom room while the
+   bar is up so the footer / last rows are never trapped behind it. */
+@media (max-width: 768px) {
+    html body .compare-bar-name {
+        flex: 1 1 44%;
+        min-width: 0;
+        justify-content: space-between;
+    }
+    html body .app:has(.compare-bar) {
+        padding-bottom: calc(252px + env(safe-area-inset-bottom, 0px));
+    }
+    html body .app:has(.install-prompt) {
+        padding-bottom: calc(252px + env(safe-area-inset-bottom, 0px));
+    }
+    /* Install sheet must not swallow the share prompt / bottom content. */
+    html body .install-prompt { max-height: 42dvh; overflow-y: auto; overscroll-behavior: contain; }
+    html body .share-prompt { scroll-margin-bottom: 96px; }
+}
+
+/* ---- 6. Toasts: safe-area top, long messages scroll instead of covering ---- */
+@media (max-width: 768px) {
+    html body .toast-container {
+        top: calc(12px + env(safe-area-inset-top, 0px));
+        max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+    html body .toast { box-shadow: 0 12px 28px -18px rgba(16, 20, 32, 0.45); }
+}
+
+/* ---- 7. Teacher rows: 2-line clamp instead of 1-line ellipsis ----
+   One line hid most of long names/departments ("Muhammad Abdul Rehma…").
+   Short rows are unchanged; only long names grow a second line. */
+@media (max-width: 768px) {
+    html body .teacher-card h3,
+    html body .teacher-card .department {
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+    }
+    /* Detail header stat ("Dec 2026") was clipped at 320px. */
+    html body .profile-stat-value { overflow-wrap: anywhere; }
+    html body .profile-stat-date { font-size: 1rem; white-space: nowrap; }
+}
+
+/* ---- 8. Footer: big navy void + dangling "·" separators on wrap ---- */
+@media (max-width: 768px) {
+    html body .app-footer { padding-bottom: calc(1.4rem + 72px + env(safe-area-inset-bottom, 0px)); }
+    html body .footer-links {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        column-gap: 1.4rem;
+        row-gap: 0;
+    }
+}
+
+/* ---- 9. Review form: section headings were display-sized ----
+   "Rate this teacher" wrapped over two huge lines with the hint floating
+   mid-air. One calm heading size, hint stays on the same line. */
+@media (max-width: 768px) {
+    html body .review-sheet .form-section-title,
+    html body .modal-content .form-section-title { font-size: 1.125rem; line-height: 1.3; }
+    html body .review-sheet .form-section-head { align-items: baseline; flex-wrap: wrap; row-gap: 2px; }
+    /* Course picker: last row was clipped by the sheet's bottom edge. */
+    html body .course-picker-page .searchable-dropdown-list {
+        padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        overscroll-behavior: contain;
+    }
+    html body .searchable-dropdown-panel { overscroll-behavior: contain; }
+    /* Scroll chaining: sheets/modals/dropdowns keep their own scroll. */
+    html body .modal-content,
+    html body .review-sheet .review-form-body,
+    html body .autocomplete-dropdown { overscroll-behavior: contain; }
+    html body .autocomplete-dropdown { max-height: min(320px, 52dvh); }
+}
+
+/* ---- 10. Q&A + replies: alignment and date wrapping ---- */
+@media (max-width: 768px) {
+    html body .qa-header h3 { align-items: flex-start; }
+    html body .qa-header-icon { margin-top: 4px; flex: 0 0 auto; }
+    html body .review-reply-meta { flex-wrap: wrap; row-gap: 0; }
+    html body .review-reply-author { min-width: 0; overflow-wrap: anywhere; }
+    html body .review-reply-meta .review-date { white-space: nowrap; margin-left: auto; }
+}
+
+/* ---- 11. Sticky search: shrink while typing ----
+   Search + two selects stuck at ~150px; with the keyboard up that leaves
+   almost no list visible. Collapse the filter row while search is focused. */
+@media (max-width: 768px) {
+    html body .sidebar-tools:focus-within .filter-bar { display: none; }
+    html body .sidebar-tools:focus-within .search-info { display: none; }
+}
+
+/* ---- 12. Department / course / legal pages: safe-area bottom room ----
+   These routes have no bottom nav, so content sat on the home indicator. */
+@media (max-width: 768px) {
+    html body .legal-page {
+        padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    }
+    html body .login-form-container {
+        padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    }
+}
+
+/* ---- 13. Landscape phones (wide but short, coarse pointer) ----
+   Width-keyed mobile rules miss landscape: chips were 36-40px, footer and
+   disclaimer 11px, chat input 14.7px (iOS zoom), and the chat panel was a
+   280px-tall box. Desktop (fine pointer) is untouched. */
+@media (pointer: coarse) and (max-height: 500px) {
+    html body .department-link-chip,
+    html body .course-chip,
+    html body .review-more,
+    html body .ai-summary-reviews-link,
+    html body .admin-tab { min-height: 44px; }
+    html body .footer-content p:first-child,
+    html body .footer-disclaimer,
+    html body .review-form-disclaimer,
+    html body .chat-disclaimer { font-size: 0.75rem; }
+    html body input,
+    html body textarea,
+    html body select,
+    html body .chat-input { font-size: 16px; }
+    html body .chat-panel {
+        inset: 0;
+        width: 100%;
+        height: 100dvh;
+        border: none;
+        border-radius: 0;
+    }
+    html body .modal-content { max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; }
+    html body .review-sheet { height: calc(100dvh - var(--kb-height, 0px)); }
+    html body .header { padding-top: env(safe-area-inset-top, 0px); }
+    html body .toast-container { top: calc(8px + env(safe-area-inset-top, 0px)); }
+}
+
+/* ---- 14. Skeleton layout shift: reserve roughly the loaded height ---- */
+@media (max-width: 768px) {
+    html body .ai-summary-loading { min-height: 300px; }
+    html body .skeleton-card { min-height: 92px; }
+}
+
+/* ---- 15. Heavy shadows on small screens (paint cost on low-end phones) ---- */
+@media (max-width: 719px) {
+    html body .compare-bar { box-shadow: 0 14px 30px -18px rgba(10, 12, 20, 0.7); }
+    html body .autocomplete-dropdown { box-shadow: 0 14px 30px -18px rgba(16, 20, 32, 0.45); }
+    html body .sidebar-tools { box-shadow: 0 8px 14px -12px rgba(16, 20, 32, 0.35); }
+}
+
+/* Round 2 follow-ups from the after-audit measurements. */
+html body .star-input-word { color: #8a5a10; }
+html[data-theme='dark'] body .star-input-word { color: #f0b95a; }
+html[data-theme='dark'] body .star-input-label { color: var(--ink); }
+html body .delete-btn { background: #c2410c; }
+@media (max-width: 768px) {
+    html body .admin-mini-btn { min-height: 44px; }
+    html body .admin-item .delete-btn,
+    html body .delete-btn { min-height: 44px; }
+}
+@media (pointer: coarse) and (max-height: 500px) {
+    html body .teacher-detail .course-chip,
+    html body .qa-reply-btn,
+    html body .review-helpful { min-height: 44px; }
+    html body .review-sheet .review-form-disclaimer {
+        font-size: 0.75rem;
+        color: var(--muted);
+    }
+}
+/* Compare chip: name truncates, the remove x always stays visible. */
+html body .compare-bar-name { display: inline-flex; align-items: center; gap: 6px; }
+html body .compare-bar-name-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

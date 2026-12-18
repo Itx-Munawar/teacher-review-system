@@ -145,7 +145,7 @@ const AdminAssistantTab: React.FC = () => {
         <div className="admin-section aa-root">
             <div className="aa-header">
                 <div>
-                    <h3>Review assistant</h3>
+                    <h3>Mano — review assistant</h3>
                     <p className="aa-muted">
                         Normal questions are only counted (type, language, topic, teacher), and their text is never stored.
                         The text is saved only when a student rates an answer. Everything older than 90 days is deleted automatically.

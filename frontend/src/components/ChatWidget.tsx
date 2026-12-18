@@ -38,7 +38,7 @@ const GREETING: ChatMessage = {
     id: 0,
     role: 'assistant',
     local: true,
-    text: 'Assalam o Alaikum! Ask me about any UMT teacher: teaching style, grading, attendance, quizzes, or who to take for a course. I answer from student reviews. You can write in English or Roman Urdu.',
+    text: 'Assalam o Alaikum! I am Mano, the review cat. Ask me about any UMT teacher: teaching style, grading, attendance, quizzes, or who to take for a course. I answer from student reviews. You can write in English or Roman Urdu.',
 };
 
 let nextId = Date.now();
@@ -174,7 +174,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open]);
 
-    // Phones: the cat lives inside the bottom nav as the "Ask AI" tab icon, so
+    // Phones: the cat lives inside the bottom nav as the "Ask Mano" tab icon, so
     // it never sits on top of page content. The hello bubble (once per
     // session) floats just above that tab.
     const [perch, setPerch] = useState<{ left: number; bottom: number } | null>(null);
@@ -246,7 +246,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
 
     // The panel is a non-modal dialog: no focus trap, but opening moves focus
     // to the question box, Escape closes, and closing returns focus to
-    // whatever opened it (the launcher, or the bottom-nav "Ask AI" tab).
+    // whatever opened it (the launcher, or the bottom-nav "Ask Mano" tab).
     const openerRef = useRef<HTMLElement | null>(null);
     const wasOpenRef = useRef(false);
     useEffect(() => {
@@ -402,13 +402,13 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
                     aria-haspopup="dialog"
                     aria-expanded={open}
                     aria-controls="chat-panel"
-                    aria-label="Ask the review assistant"
-                    title="Ask about a teacher"
+                    aria-label="Ask Mano, the review assistant cat"
+                    title="Ask Mano about a teacher"
                 >
                     <span className="chat-cat-perch"><ChatCat variant="perch" size={58} follow /></span>
                     {hint && <span className="chat-cat-hint" aria-hidden="true">Meow! Kisi teacher ke baare mein poochna hai?</span>}
                     <SparkIcon />
-                    <span className="chat-launcher-label">Ask AI</span>
+                    <span className="chat-launcher-label">Ask Mano</span>
                 </button>
             )}
             {!open && !raised && perch && hint && (
@@ -424,8 +424,8 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
                         <div className="chat-header-title">
                             <span className="chat-header-icon"><ChatCat size={30} mood={catMood} /></span>
                             <div>
-                                <h2 id="chat-panel-title">Review assistant</h2>
-                                <p>{pageTeacher ? `Asking about ${pageTeacher.name}` : 'Answers from student reviews'}</p>
+                                <h2 id="chat-panel-title">Mano</h2>
+                                <p>{pageTeacher ? `Asking about ${pageTeacher.name}` : 'Your review assistant cat — answers from student reviews'}</p>
                             </div>
                         </div>
                         <div className="chat-header-actions">
@@ -434,7 +434,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
                                     New
                                 </button>
                             )}
-                            <button type="button" className="chat-icon-btn" onClick={close} aria-label="Close assistant">
+                            <button type="button" className="chat-icon-btn" onClick={close} aria-label="Close Mano">
                                 <Icon name="x" size={18} />
                             </button>
                         </div>
@@ -507,7 +507,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
                         ))}
                         {sending && (
                             <div className="chat-msg chat-msg-assistant">
-                                <div className="chat-bubble chat-typing" role="status" aria-label="Assistant is typing">
+                                <div className="chat-bubble chat-typing" role="status" aria-label="Mano is typing">
                                     <span /><span /><span />
                                 </div>
                             </div>
@@ -533,8 +533,8 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
                             maxLength={MAX_LENGTH}
                             onChange={(e) => setInput(e.target.value)}
                             onKeyDown={onKeyDown}
-                            placeholder={pageTeacher ? `Ask about ${firstName}…` : 'e.g. sir Waqar ki grading kesi hai?'}
-                            aria-label="Your question"
+                            placeholder={pageTeacher ? `Ask Mano about ${firstName}…` : 'e.g. sir Waqar ki grading kesi hai?'}
+                            aria-label="Your question for Mano"
                             enterKeyHint="send"
                         />
                         <button type="submit" className="chat-send-btn" disabled={!input.trim() || sending} aria-label="Send">
