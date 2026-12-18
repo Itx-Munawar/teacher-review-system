@@ -25,6 +25,7 @@ const { recordError, isIgnored } = require('../lib/errorTracker');
 const { hasAdminSession } = require('../lib/auth');
 const { parseStarRating, aggregateSelect, normalizeAggregates, normalizeReviewRatings } = require('../lib/ratings');
 const { notDeleted } = require('../lib/softDelete');
+const { filterDepartmentRows, isJunkDepartment } = require('../lib/departments');
 
 const router = express.Router();
 
@@ -152,7 +153,10 @@ router.get('/api/departments', async (req, res) => {
         // Revalidate every time (cheap 304 via ETag) so a department an admin
         // just added shows up in the site filter immediately, not an hour later.
         res.set('Cache-Control', 'no-cache');
-        res.json(rows);
+        // Hide placeholder values ("journals", "No idea", "Visiting", …):
+        // they are not departments and must not reach the site filter.
+        // Teachers carrying them stay searchable; no rows are deleted.
+        res.json(filterDepartmentRows(rows));
     } catch (error) {
         console.error('Error fetching departments:', error);
         res.status(500).json({ error: 'Database error' });
@@ -167,13 +171,16 @@ router.get('/api/stats', async (req, res) => {
             const [[row]] = await db.query(`
                 SELECT
                     (SELECT COUNT(*) FROM teachers) AS teachers,
-                    (SELECT COUNT(DISTINCT department) FROM teachers) AS departments,
                     (SELECT COUNT(*) FROM reviews WHERE is_approved = 1 AND ${notDeleted()}) AS reviews,
                     (SELECT COUNT(DISTINCT teacher_id) FROM reviews WHERE is_approved = 1 AND ${notDeleted()}) AS reviewed_teachers
             `);
+            const [departmentRows] = await db.query(
+                'SELECT department FROM teachers GROUP BY department'
+            );
             stats = {
                 teachers: Number(row.teachers) || 0,
-                departments: Number(row.departments) || 0,
+                // Placeholder departments ("Visiting", "No idea", …) don't count.
+                departments: departmentRows.filter((d) => !isJunkDepartment(d.department)).length,
                 reviews: Number(row.reviews) || 0,
                 reviewed_teachers: Number(row.reviewed_teachers) || 0,
             };

@@ -180,4 +180,20 @@ describe('ChatWidget', () => {
         finish();
         await screen.findByText('Done.');
     });
+
+    it('Escape closes the panel and focus returns to the launcher', async () => {
+        render(<ChatWidget pageTeacher={null} onOpenTeacher={() => {}} />);
+        const launcher = screen.getByRole('button', { name: /ask the review assistant/i });
+        expect(launcher).toHaveAttribute('aria-haspopup', 'dialog');
+        launcher.focus();
+        fireEvent.click(launcher);
+
+        const panel = screen.getByRole('dialog', { name: /review assistant/i });
+        expect(panel).toHaveAttribute('aria-modal', 'false');
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox')));
+
+        fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: /ask the review assistant/i }));
+    });
 });

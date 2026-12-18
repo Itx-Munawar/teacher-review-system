@@ -1014,6 +1014,7 @@ const AdminPanel = memo(({
                                                         <Avatar
                                                             name={teacherDetail.teacher.name}
                                                             imageUrl={teacherDetail.teacher.image_url}
+                                                            department={teacherDetail.teacher.department}
                                                             className="admin-detail-photo"
                                                             size={64}
                                                         />

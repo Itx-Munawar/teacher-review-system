@@ -16,6 +16,7 @@ const Skeleton: React.FC<SkeletonProps> = ({
     style,
 }) => (
     <div
+        aria-hidden="true"
         className={`skeleton ${className}`}
         style={{
             width,
@@ -28,7 +29,7 @@ const Skeleton: React.FC<SkeletonProps> = ({
 
 /** Teacher card skeleton */
 export const TeacherCardSkeleton: React.FC = () => (
-    <div className="skeleton-card">
+    <div className="skeleton-card" aria-hidden="true">
         <div className="skeleton skeleton-avatar" />
         <div className="skeleton-card-text">
             <Skeleton height="1.1rem" width="70%" />
@@ -40,7 +41,7 @@ export const TeacherCardSkeleton: React.FC = () => (
 
 /** Teacher detail skeleton */
 export const TeacherDetailSkeleton: React.FC = () => (
-    <div className="skeleton-detail">
+    <div className="skeleton-detail" aria-hidden="true">
         <Skeleton height="180px" borderRadius="50%" width="180px" style={{ margin: '0 auto 1.5rem' }} />
         <Skeleton height="1.8rem" width="60%" style={{ margin: '0 auto 0.75rem' }} />
         <Skeleton height="1rem" width="30%" style={{ margin: '0 auto 1.5rem' }} />
@@ -60,7 +61,7 @@ export const TeacherDetailSkeleton: React.FC = () => (
 
 /** Compare view skeleton */
 export const CompareSkeleton: React.FC = () => (
-    <div className="skeleton-compare">
+    <div className="skeleton-compare" aria-hidden="true">
         <Skeleton height="2rem" width="250px" style={{ margin: '0 auto 1.5rem' }} />
         <Skeleton height="3rem" width="100%" style={{ marginBottom: '1rem' }} />
         <div style={{ display: 'flex', gap: '1rem' }}>
@@ -77,7 +78,7 @@ export const CompareSkeleton: React.FC = () => (
 
 /** Review card skeleton */
 export const ReviewCardSkeleton: React.FC = () => (
-    <div className="skeleton-review-card">
+    <div className="skeleton-review-card" aria-hidden="true">
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
             <Skeleton height="0.85rem" width="120px" />
             <Skeleton height="0.85rem" width="80px" />

@@ -1,5 +1,43 @@
+/* Semantic theme tokens. App.css re-points its legacy token names
+   (--paper/--surface/--ink/...) at these values per theme; defining the
+   base here means the static first-paint shell in index.html is already
+   themed before App.css loads. */
+:root {
+    color-scheme: light;
+    --bg: #f5f6f8;
+    --surface: #ffffff;
+    --surface-2: #f5f6f8;
+    --text: #161a22;
+    --text-soft: #3a404c;
+    --text-muted: #5a6170;
+    --border: #e1e4ea;
+    --border-strong: #cfd4dd;
+    --accent: #244082;
+    --accent-deep: #182c5b;
+    --accent-tint: #eef1f8;
+    --star: #e8a33d;
+}
+
+:root[data-theme='dark'] {
+    color-scheme: dark;
+    --bg: #0e1320;
+    --surface: #161d2e;
+    --surface-2: #1c2539;
+    --text: #eef1f8;
+    --text-soft: #c9d2e4;
+    --text-muted: #a3aec4;
+    --border: #2a3550;
+    --border-strong: #3d4a6b;
+    --accent: #7d9bdb;
+    --accent-deep: #101a33;
+    --accent-tint: #1e2a47;
+    --star: #f0b95a;
+}
+
 body {
     margin: 0;
+    background: var(--bg);
+    color: var(--text);
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
         'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
     -webkit-font-smoothing: antialiased;

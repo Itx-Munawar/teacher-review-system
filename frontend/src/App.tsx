@@ -38,8 +38,11 @@ import CompareBar from './components/CompareBar';
 import { AboutModal, ContactModal } from './components/InfoModals';
 import { ToastHost } from './components/Toast';
 import { haptic } from './utils/haptics';
+import { filterDepartments } from './utils/departments';
 import type { Teacher, TeacherDetail, Toast, ReviewQuery } from './types';
 import './App.css';
+import './styles-a11y.css';
+import './styles-avatar.css';
 
 // Compare picks survive a reload: the list is kept in localStorage (details are re-fetched, never stored).
 const COMPARE_STORAGE_KEY = 'trs-compare-list';
@@ -273,14 +276,14 @@ const App: React.FC = () => {
     // A saved copy fills the dropdown instantly; the live list replaces it.
     const loadDepartments = useCallback(() => {
         const saved = readSavedDepartments();
-        if (saved) setDepartments((prev) => (prev.length ? prev : saved));
+        if (saved) setDepartments((prev) => (prev.length ? prev : filterDepartments(saved)));
         else loadSnapshot().then((snap) => {
-            if (snap && snap.departments.length) setDepartments((prev) => (prev.length ? prev : snap.departments));
+            if (snap && snap.departments.length) setDepartments((prev) => (prev.length ? prev : filterDepartments(snap.departments)));
         });
         getDepartments().then((res) => {
             if (res.data && Array.isArray(res.data)) {
-                setDepartments(res.data);
-                saveDepartments(res.data);
+                setDepartments(filterDepartments(res.data));
+                saveDepartments(filterDepartments(res.data));
             }
         }).catch(() => { /* ignore */ });
     }, []);
@@ -991,6 +994,7 @@ const App: React.FC = () => {
 
     return (
         <div className="app">
+            <a className="skip-link" href="#main-content">Skip to main content</a>
             <ToastHost toasts={toasts} onDismiss={dismissToast} />
             {reviewSuccess && compareList.length === 0 && !isComparing && !showQnA && <InstallPrompt />}
             {/* Phones, home page only: never on top of a teacher page someone opened from a shared link. */}
@@ -1004,6 +1008,7 @@ const App: React.FC = () => {
                     handleOpenQnA={handleOpenQnA}
                     setShowContactModal={setShowContactModal}
                     setShowAboutModal={setShowAboutModal}
+                    brandAsHeading={!selectedTeacher && !isComparing && !showQnA}
                 />
 
                 <div className={`container${selectedTeacher && !isComparing ? ' container-detail' : ''}`}>
@@ -1041,7 +1046,7 @@ const App: React.FC = () => {
                     listAsOf={listAsOf}
                 />
 
-                <main className={`main-content${selectedTeacher && !isComparing ? ' main-content-detail' : ''}`} id="main-content" ref={mainContentRef}>
+                <main className={`main-content${selectedTeacher && !isComparing ? ' main-content-detail' : ''}`} id="main-content" tabIndex={-1} ref={mainContentRef}>
                 <ErrorBoundary>
                     {showQnA ? (
                         <Suspense fallback={<ChunkFallback />}>

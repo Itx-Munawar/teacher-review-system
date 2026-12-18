@@ -2,7 +2,7 @@ import React, { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 // react-dom/test-utils (Simulate) is gone in React 19; a real DOM event does the same job.
 import { fireEvent } from '@testing-library/dom';
-import Avatar, { PHOTO_STALL_MS } from './Avatar';
+import Avatar, { PHOTO_STALL_MS, AVATAR_PALETTE, avatarPaletteFor, getInitials } from './Avatar';
 import { isUsableImageUrl } from '../utils/imageThumb';
 
 // React 18 wants this flag set around act() in tests
@@ -51,7 +51,12 @@ describe('Avatar — thumbnail loading across every screen', () => {
 
                 const el = img();
                 expect(el).not.toBeNull();
-                expect(el!.className).toBe(className);
+                // Sizing class sits on the wrapper; the photo fills it and
+                // stays transparent until loaded (initials behind it).
+                expect(el!.parentElement!.classList.contains(className)).toBe(true);
+                expect(el!.classList.contains('avatar-photo-img')).toBe(true);
+                expect((el as HTMLImageElement).style.opacity).toBe('0');
+                expect(el!.parentElement!.querySelector('.avatar-fallback--designed')!.textContent).toBe('DJ');
                 expect(el!.getAttribute('loading')).toBe('lazy');
                 expect(el!.getAttribute('decoding')).toBe('async');
                 expect(el!.getAttribute('alt')).toBe('Dr Jane Doe');
@@ -92,7 +97,8 @@ describe('Avatar — thumbnail loading across every screen', () => {
                 // Initials come from the first two words (pre-existing behaviour)
                 expect(container.textContent).toBe('DJ');
                 const div = container.querySelector('div')!;
-                expect(div.className).toBe(className);
+                expect(div.classList.contains(className)).toBe(true);
+                expect(div.classList.contains('avatar-fallback--designed')).toBe(true);
                 expect(div.getAttribute('aria-hidden')).toBe('true');
             });
         });
@@ -112,14 +118,16 @@ describe('Avatar — perceived speed', () => {
         expect(img()!.getAttribute('fetchpriority')).toBe('high');
     });
 
-    it('paints a placeholder behind the photo while it downloads', () => {
+    it('paints the designed initials behind the photo while it downloads', () => {
         const { TextEncoder: NodeTextEncoder } = require('util');
         (globalThis as any).TextEncoder = (globalThis as any).TextEncoder || NodeTextEncoder;
         const { renderToStaticMarkup } = require('react-dom/server');
         const html = renderToStaticMarkup(<Avatar name="Dr Jane Doe" imageUrl={UMT_PHOTO} className="teacher-card-image" />);
         expect(html).toContain('<img');
-        // Matches the flat cream used by the editorial theme's avatar fallback.
-        expect(html).toContain('background:#F7F1E6');
+        // Initials circle behind a still-transparent photo: no broken flash.
+        expect(html).toContain('avatar-fallback--designed');
+        expect(html).toContain('opacity:0');
+        expect(html).toContain('--avatar-bg1:');
     });
 
     it('keeps list thumbnails small: a ~60px circle must not request more than 80px (1x) / 160px (2x)', () => {
@@ -224,5 +232,76 @@ describe('Avatar — stalled photos', () => {
         } finally {
             (globalThis as any).IntersectionObserver = original;
         }
+    });
+});
+
+describe('Avatar — designed initials fallback', () => {
+    const luminance = (hex: string) => {
+        const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+            .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    };
+    const contrast = (a: string, b: string) => {
+        const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+    };
+
+    it('has eight palette variants, each AA (≥4.5:1) against both gradient stops', () => {
+        expect(AVATAR_PALETTE).toHaveLength(8);
+        AVATAR_PALETTE.forEach(({ from, to, fg }) => {
+            expect(contrast(fg, from)).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(fg, to)).toBeGreaterThanOrEqual(4.5);
+        });
+    });
+
+    it('picks the colour deterministically from the department', () => {
+        const dept = 'School of Systems and Technology';
+        expect(avatarPaletteFor(dept, 'Ali Raza')).toBe(avatarPaletteFor(dept, 'Sara Khan'));
+        expect(avatarPaletteFor(dept, 'Ali Raza')).toBe(avatarPaletteFor(` ${dept.toLowerCase()} `, 'Ali Raza'));
+        // Real departments spread across the palette rather than one colour.
+        const live = [
+            'Dr Hasan Murad School of Management (HSM)', 'Institute of Aviation Studies',
+            'School of Architecture and Planning', 'School of Engineering',
+            'School of Health Sciences', 'School of Law and Policy', 'School of Liberal Arts',
+            'School of Pharmacy', 'School of Science', 'School of Systems and Technology',
+            'UMT Sialkot Campus', 'School of Professional Psychology',
+        ];
+        const variants = new Set(live.map((d) => AVATAR_PALETTE.indexOf(avatarPaletteFor(d, 'X Y'))));
+        expect(variants.size).toBeGreaterThanOrEqual(5);
+    });
+
+    it('hashes the name when the department is junk or missing', () => {
+        expect(avatarPaletteFor('Visiting', 'Ali Raza')).toBe(avatarPaletteFor(null, 'Ali Raza'));
+        expect(avatarPaletteFor('No idea', 'Ali Raza')).toBe(avatarPaletteFor(undefined, 'Ali Raza'));
+    });
+
+    it('renders initials with the department colour and size-scaled type', () => {
+        render(<Avatar name="Sara Khan" imageUrl={null} department="School of Science" className="teacher-card-image" size={56} />);
+        const div = container.querySelector('.avatar-fallback--designed') as HTMLDivElement;
+        expect(div.textContent).toBe('SK');
+        const palette = avatarPaletteFor('School of Science', 'Sara Khan');
+        expect(div.style.getPropertyValue('--avatar-bg1')).toBe(palette.from);
+        expect(div.style.getPropertyValue('--avatar-fg')).toBe(palette.fg);
+        expect(div.style.fontSize).toBe('20px');
+        expect(getInitials('Sara Khan')).toBe('SK');
+    });
+
+    it('keeps the photo transparent until loaded, then fades it in over the initials', () => {
+        render(<Avatar name="Dr Jane Doe" imageUrl={UMT_PHOTO} department="School of Science" className="teacher-card-image" size={56} />);
+        expect(img()!.style.opacity).toBe('0');
+        expect(container.querySelector('.avatar-fallback--behind')!.textContent).toBe('DJ');
+        act(() => { fireEvent.load(img()!); });
+        expect(img()!.style.opacity).toBe('1');
+        expect(img()!.classList.contains('avatar-photo-img--loaded')).toBe(true);
+    });
+
+    it('on error advances sources immediately with initials already behind, ending on initials', () => {
+        render(<Avatar name="Dr Jane Doe" imageUrl={OTHER_HOST} department="School of Science" className="teacher-card-image" size={56} />);
+        // Single source: one error goes straight to the designed fallback.
+        act(() => { fireEvent.error(img()!); });
+        expect(img()).toBeNull();
+        const div = container.querySelector('.avatar-fallback--designed')!;
+        expect(div.textContent).toBe('DJ');
+        expect(div.classList.contains('teacher-card-image')).toBe(true);
     });
 });

@@ -128,6 +128,7 @@ const SwipeableCards: React.FC<SwipeableCardsProps> = ({
                                 <Avatar
                                     name={teacher.name}
                                     imageUrl={teacher.image_url}
+                                    department={teacher.department}
                                     className="swipe-card-avatar"
                                     priority={cardIndex === activeIndex}
                                 />

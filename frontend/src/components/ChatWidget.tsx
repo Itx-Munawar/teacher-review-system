@@ -244,12 +244,30 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
         if (open && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
     }, [messages, sending, open]);
 
+    // The panel is a non-modal dialog: no focus trap, but opening moves focus
+    // to the question box, Escape closes, and closing returns focus to
+    // whatever opened it (the launcher, or the bottom-nav "Ask AI" tab).
+    const openerRef = useRef<HTMLElement | null>(null);
+    const wasOpenRef = useRef(false);
     useEffect(() => {
-        if (!open) return;
-        const t = window.setTimeout(() => inputRef.current?.focus(), 60);
-        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-        window.addEventListener('keydown', onKey);
-        return () => { window.clearTimeout(t); window.removeEventListener('keydown', onKey); };
+        if (open) {
+            wasOpenRef.current = true;
+            const active = document.activeElement as HTMLElement | null;
+            if (active && active !== document.body) openerRef.current = active;
+            const t = window.setTimeout(() => inputRef.current?.focus(), 60);
+            const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+            window.addEventListener('keydown', onKey);
+            return () => { window.clearTimeout(t); window.removeEventListener('keydown', onKey); };
+        }
+        if (wasOpenRef.current) {
+            wasOpenRef.current = false;
+            // The launcher unmounts while the panel is open, so when it was
+            // the opener it is a fresh node by now: fall back to its ref.
+            const target = openerRef.current?.isConnected ? openerRef.current : launcherRef.current;
+            openerRef.current = null;
+            target?.focus();
+        }
+        return undefined;
     }, [open]);
 
     // The sheet covers the page on phones: stop the page behind it scrolling.
@@ -261,8 +279,9 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
     }, [open]);
 
     const close = useCallback(() => {
+        // Focus return happens in the open/close effect above, once the
+        // launcher has remounted.
         setOpen(false);
-        launcherRef.current?.focus();
     }, []);
 
     const send = useCallback(async (text: string, base?: ChatMessage[]) => {
@@ -380,11 +399,14 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
                     className={`chat-launcher${raised ? ' chat-launcher-raised' : ''}`}
                     style={raised && raisedBottom !== null ? { bottom: raisedBottom } : undefined}
                     onClick={() => setOpen(true)}
+                    aria-haspopup="dialog"
+                    aria-expanded={open}
+                    aria-controls="chat-panel"
                     aria-label="Ask the review assistant"
                     title="Ask about a teacher"
                 >
                     <span className="chat-cat-perch"><ChatCat variant="perch" size={58} follow /></span>
-                    {hint && <span className="chat-cat-hint" role="status">Meow! Kisi teacher ke baare mein poochna hai?</span>}
+                    {hint && <span className="chat-cat-hint" aria-hidden="true">Meow! Kisi teacher ke baare mein poochna hai?</span>}
                     <SparkIcon />
                     <span className="chat-launcher-label">Ask AI</span>
                 </button>
@@ -397,12 +419,12 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
                 </div>
             )}
             {open && (
-                <section className="chat-panel" role="dialog" aria-modal="false" aria-label="Review assistant">
+                <section id="chat-panel" className="chat-panel" role="dialog" aria-modal="false" aria-labelledby="chat-panel-title">
                     <header className="chat-header">
                         <div className="chat-header-title">
                             <span className="chat-header-icon"><ChatCat size={30} mood={catMood} /></span>
                             <div>
-                                <h2>Review assistant</h2>
+                                <h2 id="chat-panel-title">Review assistant</h2>
                                 <p>{pageTeacher ? `Asking about ${pageTeacher.name}` : 'Answers from student reviews'}</p>
                             </div>
                         </div>
@@ -418,7 +440,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
                         </div>
                     </header>
 
-                    <div className="chat-messages" ref={listRef} aria-live="polite">
+                    <div className="chat-messages" ref={listRef} role="log" aria-label="Conversation" aria-live="polite">
                         {messages.map((m) => (
                             <div key={m.id} className={`chat-msg chat-msg-${m.role}${m.error ? ' chat-msg-error' : ''}`}>
                                 <div className="chat-bubble">
@@ -485,7 +507,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
                         ))}
                         {sending && (
                             <div className="chat-msg chat-msg-assistant">
-                                <div className="chat-bubble chat-typing" aria-label="Assistant is typing">
+                                <div className="chat-bubble chat-typing" role="status" aria-label="Assistant is typing">
                                     <span /><span /><span />
                                 </div>
                             </div>
@@ -513,6 +535,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ pageTeacher, onOpenTeacher, rai
                             onKeyDown={onKeyDown}
                             placeholder={pageTeacher ? `Ask about ${firstName}…` : 'e.g. sir Waqar ki grading kesi hai?'}
                             aria-label="Your question"
+                            enterKeyHint="send"
                         />
                         <button type="submit" className="chat-send-btn" disabled={!input.trim() || sending} aria-label="Send">
                             <SendIcon />

@@ -6,6 +6,7 @@ import { getTeachers } from '../services/api';
 import { loadSnapshot } from '../services/teacherSnapshot';
 import { pickNeedsReview } from '../utils/needsReview';
 import type { Teacher } from '../types';
+import { displayDepartment } from '../utils/departments';
 
 /** Wait before the list-API fallback fires (snapshot path is immediate). */
 export const FALLBACK_DELAY_MS = 2500;
@@ -97,9 +98,9 @@ const NeedsReviewSection: React.FC<NeedsReviewSectionProps> = ({ teachers, onTea
                             aria-label={`Write a review for ${teacher.name}`}
                             onClick={onTeacherClick ? (e) => { e.preventDefault(); onTeacherClick(teacher); } : undefined}
                         >
-                            <Avatar name={teacher.name} imageUrl={teacher.image_url} className="needs-review-avatar" size={56} />
+                            <Avatar name={teacher.name} imageUrl={teacher.image_url} department={teacher.department} className="needs-review-avatar" size={56} />
                             <span className="needs-review-name">{teacher.name}</span>
-                            {teacher.department && <span className="needs-review-dept">{teacher.department}</span>}
+                            {displayDepartment(teacher.department) && <span className="needs-review-dept">{displayDepartment(teacher.department)}</span>}
                             <span className="needs-review-cta">
                                 <Icon name="edit" size={14} />
                                 Write a review

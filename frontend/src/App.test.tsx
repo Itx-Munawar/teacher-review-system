@@ -269,4 +269,13 @@ describe('App — search (regression)', () => {
         expect(screen.getByText(/Umer Usman ✕/)).toBeInTheDocument();
         expect(screen.getByText(/Waqar Ashiq ✕/)).toBeInTheDocument();
     });
+
+    it('has a skip link to the main landmark', () => {
+        renderApp();
+        const skip = screen.getByRole('link', { name: 'Skip to main content' });
+        expect(skip).toHaveAttribute('href', '#main-content');
+        const main = screen.getByRole('main');
+        expect(main).toHaveAttribute('id', 'main-content');
+        expect(main).toHaveAttribute('tabindex', '-1');
+    });
 });

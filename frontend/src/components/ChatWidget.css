@@ -344,3 +344,18 @@
     .chat-suggestion { min-height: 44px; }
     .chat-send-btn { width: 44px; height: 44px; }
 }
+
+/* Mobile polish (2026-12-17): header icon buttons were 34-36px, the
+   disclaimer 11.5px. Same 44px / 12px floors as App.css. */
+@media (max-width: 719px) {
+    .chat-icon-btn {
+        min-width: 44px;
+        min-height: 44px;
+        width: 44px;
+        height: 44px;
+    }
+    .chat-new-btn { min-height: 44px; }
+    .chat-disclaimer,
+    .chat-feedback-note { font-size: 0.75rem; }
+    .chat-header { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+}

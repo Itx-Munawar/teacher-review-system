@@ -2,6 +2,21 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <!-- No-flash theme: saved choice, else system preference, before paint. -->
+    <script>
+      (function () {
+        var theme = null;
+        try { theme = window.localStorage.getItem('trs-theme'); } catch (e) {}
+        if (theme !== 'dark' && theme !== 'light') {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+        if (theme === 'dark') {
+          document.documentElement.style.background = '#0e1320';
+        }
+      })();
+    </script>
     <link rel="icon" href="/favicon.ico" />
     <!-- Hides the home-page loading shell on other routes before first paint. -->
     <script src="/shell-route.js"></script>

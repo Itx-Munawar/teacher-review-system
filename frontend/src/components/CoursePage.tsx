@@ -118,6 +118,7 @@ const CoursePage: React.FC = () => {
                                             <Avatar
                                                 name={teacher.name}
                                                 imageUrl={teacher.image_url}
+                                                department={teacher.department}
                                                 className="teacher-card-image"
                                                 priority={t < 6}
                                             />

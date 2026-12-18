@@ -1,0 +1,148 @@
+/* ============================================================
+   Accessibility styles — imported after App.css (see App.tsx).
+   Focus rings, skip link, and layout for the semantic markup
+   in CompareBar / TeacherAutocomplete / SearchableDropdown /
+   InfoModals / ReviewFormModal. Colours come from the theme
+   variables in App.css so light and dark surfaces both work.
+   ============================================================ */
+
+/* ---- Skip to main content: hidden until keyboard focus ---- */
+.skip-link {
+    position: fixed;
+    top: 0.75rem;
+    left: 0.75rem;
+    z-index: 3000;
+    padding: 0.65rem 1.1rem;
+    border-radius: 999px;
+    background: var(--plum-900, #121726);
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-decoration: none;
+    box-shadow: 0 12px 28px -12px rgba(10, 12, 20, 0.55);
+    transform: translateY(-300%);
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+    transform: translateY(0);
+}
+
+/* The skip target itself should not draw a ring around the whole page. */
+#main-content:focus {
+    outline: none;
+}
+
+/* ---- Visible focus everywhere ----
+   Double ring: a navy outline plus a pale halo. On light surfaces the
+   navy reads; on dark surfaces (header, footer, compare bar, hero) the
+   halo and the light outline colour read. The `:root body` prefix gives
+   this enough specificity to beat component rules that set
+   `outline: none` on :focus in App.css. */
+:root body :focus-visible {
+    outline: 3px solid var(--focus, #244082);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px var(--gold-soft, #c3cde9);
+}
+
+:root body .header :focus-visible,
+:root body .app-footer :focus-visible,
+:root body .profile-hero :focus-visible,
+:root body .compare-bar :focus-visible,
+:root body .bottom-nav :focus-visible {
+    outline-color: var(--focus-on-dark, #c3cde9);
+    box-shadow: 0 0 0 5px var(--focus, #244082);
+}
+
+/* Dialog containers receive programmatic focus when they open; the ring
+   belongs on the controls inside, not around the whole sheet. */
+:root body [role="dialog"]:focus {
+    outline: none;
+    box-shadow: none;
+}
+
+/* ---- Dialog headings (demoted h3 -> h2 for heading order) ---- */
+.modal-content > h2.modal-heading,
+.modal-content > h2.review-form-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 0;
+    font-size: 1.17em;
+}
+
+.modal-content > h2.modal-heading {
+    justify-content: center;
+}
+
+.modal-content > h2.review-form-title {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+}
+
+/* ---- CompareBar: remove chips are real buttons now ---- */
+button.compare-bar-name {
+    font-family: inherit;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+/* ---- TeacherAutocomplete: listbox inside the dropdown panel ---- */
+.autocomplete-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+/* The option content sits beside its action button (compare / remove),
+   never wrapping it: interactive elements must not nest inside an option. */
+.autocomplete-option-main {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+}
+
+/* The remove button was hover-revealed; keyboard focus must reveal it too. */
+.autocomplete-item:focus-within .autocomplete-remove-btn {
+    opacity: 1;
+}
+
+/* ---- SearchableDropdown ---- */
+.searchable-dropdown-label {
+    display: block;
+    margin-bottom: 0.5rem;
+}
+
+/* Display bar is a real <button>; the clear button is its sibling,
+   overlaid at the right edge where the old nested × sat. */
+.searchable-dropdown-display-wrap {
+    position: relative;
+}
+
+button.searchable-dropdown-display {
+    font-family: inherit;
+    font-size: inherit;
+    text-align: left;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.searchable-dropdown-display-wrap .searchable-dropdown-clear {
+    position: absolute;
+    top: 50%;
+    right: 1.6rem;
+    transform: translateY(-50%);
+    margin: 0;
+    background: none;
+    border: none;
+    font-family: inherit;
+}
+
+/* Keyboard-highlighted row (aria-activedescendant target). */
+.searchable-dropdown-item-active {
+    /* Inset ring only, so a selected row keeps its selected background. */
+    box-shadow: inset 0 0 0 2px var(--focus, #244082);
+}

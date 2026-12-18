@@ -24,7 +24,7 @@ const ForgotPassword: React.FC = () => {
             <div className="login-form">
                 <h2>Forgot Password</h2>
                 <form onSubmit={handleSubmit}>
-                    <input type="email" placeholder="Admin Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                    <input type="email" inputMode="email" autoComplete="email" enterKeyHint="send" placeholder="Admin Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
                     {message && <div className="success-message">{message}</div>}
                     {error && <div className="error-message">{error}</div>}
                     <button type="submit">Send Reset Link</button>

@@ -5,6 +5,7 @@ import Avatar from './Avatar';
 import { TeacherRatingLine } from './StarRating';
 import { TeacherCardSkeleton } from './Skeleton';
 import type { Teacher } from '../types';
+import { displayDepartment, filterDepartments } from '../utils/departments';
 
 interface TeacherSidebarProps {
     /** Detail/compare/Q&A is open on a phone, where the list is its own page. */
@@ -84,6 +85,9 @@ const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
 }) => (
     <div className={`sidebar${hiddenOnMobile ? ' sidebar-hidden-mobile' : ''}${intro ? ' sidebar-with-intro' : ''}`}>
         {intro}
+        {/* Search + sort/filter stick together at the top on phones
+            (see .sidebar-tools in App.css); display:contents on desktop. */}
+        <div className="sidebar-tools">
         <div className="search-box">
             <TeacherAutocomplete
                 value={searchTerm}
@@ -109,8 +113,8 @@ const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
                     value={sortBy}
                     onChange={(e) => { setSortBy(e.target.value); }}
                 >
-                    <option value="reviews">Sort: Most Reviews</option>
-                    <option value="name">Sort: Name</option>
+                    <option value="reviews">Most reviews</option>
+                    <option value="name">Name A–Z</option>
                 </select>
                 <select
                     className="filter-select"
@@ -118,8 +122,8 @@ const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
                     value={departmentFilter}
                     onChange={(e) => { setDepartmentFilter(e.target.value); }}
                 >
-                    <option value="">All Departments</option>
-                    {departments.map((d) => (
+                    <option value="">All departments</option>
+                    {filterDepartments(departments).map((d) => (
                         <option key={d.department} value={d.department}>
                             {d.department} ({d.teacher_count})
                         </option>
@@ -127,6 +131,7 @@ const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
                 </select>
             </div>
         )}
+        </div>
 
         <div className="teacher-list">
             {loading ? (
@@ -172,10 +177,10 @@ const TeacherSidebar: React.FC<TeacherSidebarProps> = ({
                                 maxTilt={6}
                                 onClick={() => handleTeacherClick(teacher)}
                             >
-                                <Avatar name={teacher.name} imageUrl={teacher.image_url} className="teacher-card-image" priority={index < 6} />
+                                <Avatar name={teacher.name} imageUrl={teacher.image_url} department={teacher.department} className="teacher-card-image" size={56} priority={index < 6} />
                                 <div className="teacher-card-info">
                                     <h3 title={teacher.name}>{teacher.name}</h3>
-                                    <p className="department" title={teacher.department}>{teacher.department}</p>
+                                    <p className="department" title={displayDepartment(teacher.department) || undefined}>{displayDepartment(teacher.department) || '—'}</p>
                                     <span className="teacher-card-meta">
                                         <TeacherRatingLine avgQuality={teacher.avg_quality} ratingCount={teacher.rating_count} />
                                         <span className={`reviews-count${teacher.review_count === 0 ? ' reviews-count-zero' : ''}`}>

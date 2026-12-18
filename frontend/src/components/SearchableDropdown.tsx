@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useId } from 'react';
 
 interface SearchableDropdownProps {
     label: string;
@@ -29,13 +29,19 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
     onDone,
 }) => {
     const isPage = variant === 'page';
-    // id for the listbox so the combobox input can reference it (a11y)
-    const listId = id ? `${id}-listbox` : undefined;
+    // ids wiring the combobox input to its listbox and options (a11y)
+    const generatedId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+    const baseId = id ?? generatedId;
+    const listId = `${baseId}-listbox`;
+    const optionId = (key: string) => `${baseId}-option-${key}`;
     const [isOpen, setIsOpen] = useState(isPage);
     const [searchTerm, setSearchTerm] = useState('');
     const [isCustomMode, setIsCustomMode] = useState(false);
     const [customInput, setCustomInput] = useState('');
     const inputRef = useRef<HTMLInputElement>(null);
+    const displayRef = useRef<HTMLButtonElement>(null);
+    // Keyboard-highlighted row: 'other'/'quick-add' or an index into `filtered`.
+    const [activeKey, setActiveKey] = useState<string | null>(null);
     const customInputRef = useRef<HTMLInputElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -70,25 +76,6 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
         return () => document.removeEventListener('mousedown', handleClick);
     }, [isPage]);
 
-    // Close on Escape
-    useEffect(() => {
-        const handleEscape = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                if (isPage) {
-                    // Page picker stays open; just exit custom-entry mode
-                    setIsCustomMode(false);
-                    setCustomInput('');
-                    return;
-                }
-                setIsOpen(false);
-                setSearchTerm('');
-                setIsCustomMode(false);
-                setCustomInput('');
-            }
-        };
-        document.addEventListener('keydown', handleEscape);
-        return () => document.removeEventListener('keydown', handleEscape);
-    }, [isPage]);
 
     const handleToggleSelect = (option: string) => {
         if (value.includes(option)) {
@@ -103,12 +90,22 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
         onChange(value.filter(v => v !== option));
     };
 
-    const handleClearAll = (e: React.MouseEvent) => {
-        e.stopPropagation();
+    const handleClearAll = () => {
         onChange([]);
         setSearchTerm('');
         setIsCustomMode(false);
         setCustomInput('');
+    };
+
+    const closePanel = (returnFocus: boolean) => {
+        setIsOpen(false);
+        setSearchTerm('');
+        setIsCustomMode(false);
+        setCustomInput('');
+        setActiveKey(null);
+        if (returnFocus) {
+            setTimeout(() => displayRef.current?.focus(), 0);
+        }
     };
 
     const handleToggle = () => {
@@ -118,10 +115,7 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
             return;
         }
         if (isOpen) {
-            setIsOpen(false);
-            setSearchTerm('');
-            setIsCustomMode(false);
-            setCustomInput('');
+            closePanel(false);
         } else {
             setIsOpen(true);
             setSearchTerm('');
@@ -131,6 +125,7 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setSearchTerm(e.target.value);
+        setActiveKey(null);
         if (!isOpen) setIsOpen(true);
     };
 
@@ -164,10 +159,71 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
         setSearchTerm('');
     };
 
-    const handleSearchKeyDown = (e: React.KeyboardEvent) => {
-        if (e.key === 'Enter' && searchTerm.trim() && filtered.length === 0) {
-            e.preventDefault();
+    // Rows the arrow keys can land on, top to bottom.
+    const rowKeys = useMemo<string[]>(() => {
+        if (isCustomMode) return [];
+        if (filtered.length === 0 && searchTerm) return ['quick-add'];
+        return ['other', ...filtered.map((_, idx) => String(idx))];
+    }, [isCustomMode, filtered, searchTerm]);
+
+    // Keep the keyboard-highlighted row in view inside the scrollable list.
+    useEffect(() => {
+        if (!activeKey) return;
+        const el = document.getElementById(optionId(activeKey));
+        if (el && typeof el.scrollIntoView === 'function') {
+            el.scrollIntoView({ block: 'nearest' });
+        }
+        // optionId is derived from a stable id, so it never changes.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [activeKey]);
+
+    const activateRow = (key: string) => {
+        if (key === 'other') {
+            handleOtherClick();
+        } else if (key === 'quick-add') {
             handleQuickAdd(searchTerm);
+        } else {
+            const option = filtered[Number(key)];
+            if (option) handleToggleSelect(option);
+        }
+    };
+
+    const handleSearchKeyDown = (e: React.KeyboardEvent) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (rowKeys.length === 0) return;
+            e.preventDefault();
+            if (!isOpen) setIsOpen(true);
+            const current = activeKey === null ? -1 : rowKeys.indexOf(activeKey);
+            const next = e.key === 'ArrowDown'
+                ? (current + 1) % rowKeys.length
+                : (current - 1 + rowKeys.length) % rowKeys.length;
+            setActiveKey(rowKeys[next]);
+        } else if (e.key === 'Enter') {
+            if (activeKey !== null && rowKeys.includes(activeKey)) {
+                e.preventDefault();
+                activateRow(activeKey);
+            } else if (searchTerm.trim() && filtered.length === 0) {
+                e.preventDefault();
+                handleQuickAdd(searchTerm);
+            }
+        }
+    };
+
+    // Escape is handled here, not on document: closing this dropdown must not
+    // also trigger a parent modal's Escape-to-close. In page mode with no
+    // custom entry open, Escape is left to bubble so the modal can step back.
+    const handleContainerKeyDown = (e: React.KeyboardEvent) => {
+        if (e.key !== 'Escape') return;
+        if (isCustomMode) {
+            e.preventDefault();
+            e.stopPropagation();
+            setIsCustomMode(false);
+            setCustomInput('');
+            setTimeout(() => inputRef.current?.focus(), 0);
+        } else if (!isPage && isOpen) {
+            e.preventDefault();
+            e.stopPropagation();
+            closePanel(true);
         }
     };
 
@@ -185,10 +241,8 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
         if (e.key === 'Enter') {
             e.preventDefault();
             handleCustomSubmit();
-        } else if (e.key === 'Escape') {
-            setIsCustomMode(false);
-            setCustomInput('');
         }
+        // Escape bubbles to the container handler, which exits custom mode.
     };
 
     // ---- Shared pieces -----------------------------------------------------
@@ -204,7 +258,7 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
                         onClick={() => handleRemoveChip(item)}
                         aria-label={`Remove ${item}`}
                     >
-                        ×
+                        <span aria-hidden="true">×</span>
                     </button>
                 </span>
             ))}
@@ -222,11 +276,16 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
                     value={searchTerm}
                     onChange={handleInputChange}
                     onKeyDown={handleSearchKeyDown}
+                    inputMode="search"
+                    enterKeyHint="search"
                     placeholder="Type to filter..."
                     autoComplete="off"
                     role="combobox"
-                    aria-expanded={isOpen}
+                    aria-label={label}
+                    aria-expanded={isOpen && !isCustomMode}
                     aria-controls={listId}
+                    aria-activedescendant={activeKey !== null && rowKeys.includes(activeKey) ? optionId(activeKey) : undefined}
+                    aria-autocomplete="list"
                     aria-haspopup="listbox"
                 />
                 <button
@@ -242,7 +301,16 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
     );
 
     const listNode = (
-        <div ref={listRef} id={listId} className="searchable-dropdown-list" role="listbox">
+        <div
+            ref={listRef}
+            id={listId}
+            className="searchable-dropdown-list"
+            // Custom-entry mode holds a text field and buttons, which cannot
+            // live inside a listbox; it becomes a plain labelled group.
+            role={isCustomMode ? 'group' : 'listbox'}
+            aria-label={isCustomMode ? 'Add a custom course' : label}
+            aria-multiselectable={isCustomMode ? undefined : true}
+        >
             {isCustomMode ? (
                 <div className="searchable-dropdown-custom">
                     <div className="searchable-dropdown-custom-label">Type your course name:</div>
@@ -250,6 +318,7 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
                         <input
                             ref={customInputRef}
                             type="text"
+                            aria-label="Custom course name"
                             className="searchable-dropdown-custom-input"
                             value={customInput}
                             onChange={(e) => setCustomInput(e.target.value)}
@@ -269,8 +338,9 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
                             type="button"
                             className="searchable-dropdown-custom-cancel"
                             onClick={() => { setIsCustomMode(false); setCustomInput(''); }}
+                            aria-label="Cancel adding a custom course"
                         >
-                            ✕
+                            <span aria-hidden="true">✕</span>
                         </button>
                     </div>
                 </div>
@@ -278,30 +348,40 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
                 <>
                     {filtered.length === 0 && searchTerm ? (
                         <div
-                            className="searchable-dropdown-item searchable-dropdown-other"
+                            id={optionId('quick-add')}
+                            role="option"
+                            aria-selected={false}
+                            className={`searchable-dropdown-item searchable-dropdown-other ${activeKey === 'quick-add' ? 'searchable-dropdown-item-active' : ''}`}
                             onClick={() => handleQuickAdd(searchTerm)}
+                            onMouseEnter={() => setActiveKey('quick-add')}
                         >
-                            <span className="searchable-dropdown-check">➕</span>
+                            <span className="searchable-dropdown-check" aria-hidden="true">➕</span>
                             Add "{searchTerm}" as custom course
                         </div>
                     ) : (
                         <>
                             <div
-                                className="searchable-dropdown-item searchable-dropdown-other"
+                                id={optionId('other')}
+                                role="option"
+                                aria-selected={false}
+                                className={`searchable-dropdown-item searchable-dropdown-other ${activeKey === 'other' ? 'searchable-dropdown-item-active' : ''}`}
                                 onClick={handleOtherClick}
+                                onMouseEnter={() => setActiveKey('other')}
                             >
-                                <span className="searchable-dropdown-check">✏️</span>
+                                <span className="searchable-dropdown-check" aria-hidden="true">✏️</span>
                                 Other (type a custom course name)
                             </div>
                             {filtered.map((option, idx) => (
                                 <div
                                     key={idx}
-                                    className={`searchable-dropdown-item ${value.includes(option) ? 'selected' : ''}`}
+                                    id={optionId(String(idx))}
+                                    className={`searchable-dropdown-item ${value.includes(option) ? 'selected' : ''} ${activeKey === String(idx) ? 'searchable-dropdown-item-active' : ''}`}
                                     onClick={() => handleToggleSelect(option)}
+                                    onMouseEnter={() => setActiveKey(String(idx))}
                                     role="option"
                                     aria-selected={value.includes(option)}
                                 >
-                                    <span className="searchable-dropdown-check">
+                                    <span className="searchable-dropdown-check" aria-hidden="true">
                                         {value.includes(option) ? '✓' : ''}
                                     </span>
                                     {option}
@@ -319,7 +399,7 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
     // Full-screen picker: no label or display bar — search + Done + list only
     if (isPage) {
         return (
-            <div className="searchable-dropdown searchable-dropdown-page">
+            <div className="searchable-dropdown searchable-dropdown-page" onKeyDown={handleContainerKeyDown}>
                 {chipsNode}
                 {searchRow}
                 {listNode}
@@ -327,20 +407,44 @@ const SearchableDropdown: React.FC<SearchableDropdownProps> = ({
         );
     }
 
+    const summary = value.length === 0
+        ? 'Select courses...'
+        : `${value.length} course${value.length > 1 ? 's' : ''} selected`;
+
     return (
-        <div className="searchable-dropdown" ref={containerRef}>
-            <label htmlFor={id}>{label}{required && ' *'}</label>
+        <div className="searchable-dropdown" ref={containerRef} onKeyDown={handleContainerKeyDown}>
+            <span className="searchable-dropdown-label" id={`${baseId}-label`}>
+                {label}{required && <span aria-hidden="true"> *</span>}
+            </span>
             {chipsNode}
-            <div className="searchable-dropdown-display" onClick={handleToggle} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleToggle(); } }} aria-haspopup="listbox" aria-expanded={isOpen}>
-                <span className={`searchable-dropdown-value ${value.length === 0 ? 'placeholder' : ''}`}>
-                    {value.length === 0 ? 'Select courses...' : `${value.length} course${value.length > 1 ? 's' : ''} selected`}
-                </span>
-                <span className="searchable-dropdown-arrows">
-                    {value.length > 0 && (
-                        <span className="searchable-dropdown-clear" onClick={handleClearAll} role="button" aria-label="Clear all">×</span>
-                    )}
-                    <span className={`searchable-dropdown-chevron ${isOpen ? 'open' : ''}`}>▾</span>
-                </span>
+            <div className="searchable-dropdown-display-wrap">
+                <button
+                    ref={displayRef}
+                    type="button"
+                    className="searchable-dropdown-display"
+                    onClick={handleToggle}
+                    aria-haspopup="listbox"
+                    aria-expanded={isOpen}
+                    aria-controls={listId}
+                    aria-label={`${label}: ${value.length === 0 ? 'none selected' : value.join(', ')}`}
+                >
+                    <span className={`searchable-dropdown-value ${value.length === 0 ? 'placeholder' : ''}`}>
+                        {summary}
+                    </span>
+                    <span className="searchable-dropdown-arrows" aria-hidden="true">
+                        <span className={`searchable-dropdown-chevron ${isOpen ? 'open' : ''}`}>▾</span>
+                    </span>
+                </button>
+                {value.length > 0 && (
+                    <button
+                        type="button"
+                        className="searchable-dropdown-clear"
+                        onClick={handleClearAll}
+                        aria-label={`Clear all selected ${label.toLowerCase()}`}
+                    >
+                        <span aria-hidden="true">×</span>
+                    </button>
+                )}
             </div>
             {isOpen && (
                 <div className="searchable-dropdown-panel">

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useId } from 'react';
 import { searchAllTeachers } from '../services/api';
 import { searchWithSnapshotFallback } from '../services/teacherSnapshot';
 import { debounce } from '../utils/debounce';
@@ -44,6 +44,10 @@ const TeacherAutocomplete: React.FC<TeacherAutocompleteProps> = ({
     const [activeIndex, setActiveIndex] = useState(-1);
     const [showRecent, setShowRecent] = useState(false);
     const boxRef = useRef<HTMLDivElement>(null);
+    // Stable ids wiring the combobox input to its listbox and options.
+    const baseId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+    const listboxId = `${baseId}-listbox`;
+    const optionId = (idx: number) => `${baseId}-option-${idx}`;
     const onQueryChangeRef = useRef(onQueryChange);
 
     // Last value sent to (or received from) the parent, so the controlled-prop
@@ -190,10 +194,6 @@ const TeacherAutocomplete: React.FC<TeacherAutocompleteProps> = ({
         onQueryChangeRef.current(term);
     };
 
-    const handleRecentRemove = (e: React.MouseEvent, term: string) => {
-        e.stopPropagation();
-        removeSearch(term);
-    };
 
     const selectTeacher = (teacher: Teacher) => {
         addSearch(query.trim());
@@ -210,39 +210,88 @@ const TeacherAutocomplete: React.FC<TeacherAutocompleteProps> = ({
         onSelect(teacher);
     };
 
-    const handleKeyDown = (e: React.KeyboardEvent) => {
-        const items = showRecent ? recentSearches : suggestions;
-        if (!open || items.length === 0) return;
+    const dropdownItems = showRecent ? recentSearches : (hideSuggestions ? [] : suggestions);
+    const showDropdown = open && dropdownItems.length > 0;
 
-        if (e.key === 'ArrowDown') {
+    // Keep the keyboard-highlighted option in view inside the scrollable list.
+    useEffect(() => {
+        if (!showDropdown || activeIndex < 0) return;
+        const el = document.getElementById(optionId(activeIndex));
+        if (el && typeof el.scrollIntoView === 'function') {
+            el.scrollIntoView({ block: 'nearest' });
+        }
+        // optionId is derived from a stable useId, so it never changes.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [showDropdown, activeIndex]);
+
+    const handleKeyDown = (e: React.KeyboardEvent) => {
+        const items = dropdownItems;
+        if (e.key === 'Escape') {
+            if (open) {
+                e.preventDefault();
+                e.stopPropagation();
+                setOpen(false);
+                setShowRecent(false);
+                setActiveIndex(-1);
+            }
+            return;
+        }
+        if (items.length === 0) return;
+
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
-            setActiveIndex(prev => (prev + 1) % items.length);
-        } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            setActiveIndex(prev => (prev - 1 + items.length) % items.length);
-        } else if (e.key === 'Enter') {
-            if (showRecent && activeIndex >= 0 && recentSearches[activeIndex]) {
+            if (!open) {
+                // Reopen a dismissed list and highlight its first/last entry.
+                setOpen(true);
+                setActiveIndex(e.key === 'ArrowDown' ? 0 : items.length - 1);
+            } else if (e.key === 'ArrowDown') {
+                setActiveIndex(prev => (prev + 1) % items.length);
+            } else {
+                setActiveIndex(prev => (prev - 1 + items.length) % items.length);
+            }
+        } else if (e.key === 'Enter' && open && activeIndex >= 0) {
+            if (showRecent && recentSearches[activeIndex]) {
                 e.preventDefault();
                 handleRecentSelect(recentSearches[activeIndex]);
-            } else if (!showRecent && !hideSuggestions && activeIndex >= 0 && suggestions[activeIndex]) {
+            } else if (!showRecent && suggestions[activeIndex]) {
                 e.preventDefault();
                 selectTeacher(suggestions[activeIndex]);
             }
-        } else if (e.key === 'Escape') {
-            setOpen(false);
-            setShowRecent(false);
         }
     };
 
-    const dropdownItems = showRecent ? recentSearches : (hideSuggestions ? [] : suggestions);
-    const showDropdown = open && dropdownItems.length > 0;
+    // Row action buttons act on mousedown (so the input keeps focus), which
+    // means a following click must not fire the action a second time.
+    // Keyboard activation produces a click with detail === 0 and no mousedown.
+    const rowButtonProps = (action: () => void) => ({
+        onMouseDown: (e: React.MouseEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+            action();
+        },
+        onClick: (e: React.MouseEvent) => {
+            e.stopPropagation();
+            if (e.detail === 0) action();
+        },
+    });
 
     return (
         <div className="autocomplete" ref={boxRef}>
             <input
                 type="text"
+                inputMode="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 placeholder={placeholder}
                 aria-label={placeholder}
+                role="combobox"
+                aria-expanded={showDropdown}
+                aria-controls={listboxId}
+                aria-activedescendant={showDropdown && activeIndex >= 0 ? optionId(activeIndex) : undefined}
+                aria-autocomplete="list"
                 value={query}
                 onChange={handleInputChange}
                 onKeyDown={handleKeyDown}
@@ -251,79 +300,100 @@ const TeacherAutocomplete: React.FC<TeacherAutocompleteProps> = ({
                 ref={inputRef}
             />
             {showDropdown && (
-                <ul className="autocomplete-dropdown" role="listbox">
+                <div className="autocomplete-dropdown">
                     {showRecent && (
-                        <li className="autocomplete-header">
+                        <div className="autocomplete-header">
                             <span>Recent Searches</span>
                             <button
+                                type="button"
                                 className="autocomplete-clear-btn"
-                                onMouseDown={(e) => {
-                                    e.preventDefault();
+                                {...rowButtonProps(() => {
                                     clearSearches();
                                     setShowRecent(false);
-                                }}
+                                    setOpen(false);
+                                })}
                             >
                                 Clear all
                             </button>
-                        </li>
+                        </div>
                     )}
-                    {showRecent && recentSearches.map((term, idx) => (
-                        <li
-                            key={term}
-                            role="option"
-                            aria-selected={idx === activeIndex}
-                            className={`autocomplete-item autocomplete-item-recent ${idx === activeIndex ? 'autocomplete-item-active' : ''}`}
-                            onMouseDown={(e) => {
-                                e.preventDefault();
-                                handleRecentSelect(term);
-                            }}
-                            onMouseEnter={() => setActiveIndex(idx)}
-                        >
-                            <Icon name="search" size={14} className="autocomplete-recent-icon" />
-                            <span className="autocomplete-recent-text">{term}</span>
-                            <button
-                                className="autocomplete-remove-btn"
-                                onMouseDown={(e) => handleRecentRemove(e, term)}
-                                aria-label={`Remove ${term} from recent searches`}
+                    <ul
+                        id={listboxId}
+                        className="autocomplete-list"
+                        role="listbox"
+                        aria-label={showRecent ? 'Recent searches' : 'Teacher suggestions'}
+                    >
+                        {showRecent && recentSearches.map((term, idx) => (
+                            <li
+                                key={term}
+                                role="presentation"
+                                className={`autocomplete-item autocomplete-item-recent ${idx === activeIndex ? 'autocomplete-item-active' : ''}`}
+                                onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    handleRecentSelect(term);
+                                }}
+                                onMouseEnter={() => setActiveIndex(idx)}
                             >
-                                ×
-                            </button>
-                        </li>
-                    ))}
-                    {!showRecent && suggestions.map((t, idx) => (
-                        <li
-                            key={t.id}
-                            role="option"
-                            aria-selected={idx === activeIndex}
-                            className={`autocomplete-item ${idx === activeIndex ? 'autocomplete-item-active' : ''}`}
-                            onMouseDown={(e) => {
-                                e.preventDefault();
-                                selectTeacher(t);
-                            }}
-                            onMouseEnter={() => setActiveIndex(idx)}
-                        >
-                            <Avatar name={t.name} imageUrl={t.image_url} className="autocomplete-avatar" size={48} />
-                            <div className="autocomplete-text">
-                                <span className="autocomplete-name">{t.name}</span>
-                                <span className="autocomplete-dept">{t.department}</span>
-                            </div>
-                            {onCompare && (
-                                <button
-                                    onMouseDown={(e) => {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                        onCompare(t);
-                                    }}
-                                    className={`autocomplete-compare-btn ${isInCompare && isInCompare(t) ? 'autocomplete-compare-btn-active' : ''}`}
-                                    aria-label={`Compare ${t.name}`}
-                                    title="Add to comparison"
+                                <div
+                                    id={optionId(idx)}
+                                    role="option"
+                                    aria-selected={idx === activeIndex}
+                                    className="autocomplete-option-main"
                                 >
-                                    <span>{isInCompare && isInCompare(t) ? '✓' : '+'}</span>
+                                    <Icon name="search" size={14} className="autocomplete-recent-icon" />
+                                    <span className="autocomplete-recent-text">{term}</span>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="autocomplete-remove-btn"
+                                    {...rowButtonProps(() => removeSearch(term))}
+                                    aria-label={`Remove ${term} from recent searches`}
+                                >
+                                    <span aria-hidden="true">×</span>
                                 </button>
-                            )}
-                        </li>
-                    ))}
-                </ul>
+                            </li>
+                        ))}
+                        {!showRecent && suggestions.map((t, idx) => (
+                            <li
+                                key={t.id}
+                                role="presentation"
+                                className={`autocomplete-item ${idx === activeIndex ? 'autocomplete-item-active' : ''}`}
+                                onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    selectTeacher(t);
+                                }}
+                                onMouseEnter={() => setActiveIndex(idx)}
+                            >
+                                <div
+                                    id={optionId(idx)}
+                                    role="option"
+                                    aria-selected={idx === activeIndex}
+                                    className="autocomplete-option-main"
+                                >
+                                    <Avatar name={t.name} imageUrl={t.image_url} department={t.department} className="autocomplete-avatar" size={48} />
+                                    <div className="autocomplete-text">
+                                        <span className="autocomplete-name">{t.name}</span>
+                                        <span className="autocomplete-dept">{t.department}</span>
+                                    </div>
+                                </div>
+                                {onCompare && (
+                                    <button
+                                        type="button"
+                                        {...rowButtonProps(() => onCompare(t))}
+                                        className={`autocomplete-compare-btn ${isInCompare && isInCompare(t) ? 'autocomplete-compare-btn-active' : ''}`}
+                                        aria-pressed={Boolean(isInCompare && isInCompare(t))}
+                                        aria-label={isInCompare && isInCompare(t)
+                                            ? `Remove ${t.name} from comparison`
+                                            : `Add ${t.name} to comparison`}
+                                        title="Add to comparison"
+                                    >
+                                        <span aria-hidden="true">{isInCompare && isInCompare(t) ? '✓' : '+'}</span>
+                                    </button>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
             )}
         </div>
     );

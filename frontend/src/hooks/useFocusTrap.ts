@@ -9,9 +9,28 @@ const FOCUSABLE_SELECTORS = [
     '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
 
-export function useFocusTrap(isActive: boolean) {
+/** True when the element (or an ancestor) is removed from layout by CSS. */
+function isHiddenByCss(el: HTMLElement): boolean {
+    let node: HTMLElement | null = el;
+    while (node) {
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden') return true;
+        node = node.parentElement;
+    }
+    return false;
+}
+
+/**
+ * Focus trap for modal dialogs. While active: body scroll is locked, focus
+ * moves to the container (tabIndex={-1} required), Tab/Shift+Tab cycle
+ * inside, Escape calls `onEscape` when given, and focus returns to the
+ * element that opened the dialog when the trap deactivates/unmounts.
+ */
+export function useFocusTrap(isActive: boolean, onEscape?: () => void) {
     const containerRef = useRef<HTMLDivElement>(null);
     const previousFocusRef = useRef<HTMLElement | null>(null);
+    const onEscapeRef = useRef(onEscape);
+    onEscapeRef.current = onEscape;
 
     useEffect(() => {
         if (!isActive) return;
@@ -41,8 +60,9 @@ export function useFocusTrap(isActive: boolean) {
 
         return () => {
             clearTimeout(timer);
-            // Restore focus when trap is deactivated
-            if (previousFocusRef.current && previousFocusRef.current.focus) {
+            // Restore focus when trap is deactivated (if the opener is gone,
+            // focus simply falls back to <body>).
+            if (previousFocusRef.current?.isConnected) {
                 previousFocusRef.current.focus();
             }
         };
@@ -52,27 +72,47 @@ export function useFocusTrap(isActive: boolean) {
         if (!isActive) return;
 
         const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                if (onEscapeRef.current) {
+                    e.preventDefault();
+                    onEscapeRef.current();
+                }
+                return;
+            }
             if (e.key !== 'Tab' || !containerRef.current) return;
 
-            const focusable = containerRef.current.querySelectorAll(FOCUSABLE_SELECTORS);
-            if (focusable.length === 0) return;
-
-            const first = focusable[0] as HTMLElement;
-            const last = focusable[focusable.length - 1] as HTMLElement;
-
-            if (e.shiftKey) {
-                // Shift+Tab: if on first element, wrap to last
-                if (document.activeElement === first) {
-                    e.preventDefault();
-                    last.focus();
-                }
-            } else {
-                // Tab: if on last element, wrap to first
-                if (document.activeElement === last) {
-                    e.preventDefault();
-                    first.focus();
-                }
+            // Skip controls CSS has hidden (e.g. the review form renders both
+            // the mobile and desktop course pickers; only one is visible).
+            // Focusing a display:none element silently fails and breaks the cycle.
+            const focusable = Array.from(
+                containerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTORS),
+            ).filter((el) => !isHiddenByCss(el));
+            if (focusable.length === 0) {
+                e.preventDefault();
+                containerRef.current.focus();
+                return;
             }
+
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            const active = document.activeElement as HTMLElement | null;
+            const inside = active !== null && containerRef.current.contains(active);
+
+            if (!inside) {
+                // Focus somehow escaped the dialog: pull it back in.
+                e.preventDefault();
+                (e.shiftKey ? last : first).focus();
+            } else if (e.shiftKey && (active === first || active === containerRef.current)) {
+                // Shift+Tab from the first control, or from the container
+                // itself (initial focus), wraps to the last control.
+                e.preventDefault();
+                last.focus();
+            } else if (!e.shiftKey && active === last) {
+                e.preventDefault();
+                first.focus();
+            }
+            // Otherwise let Tab move naturally: from the container it reaches
+            // the first control, and between controls DOM order stays inside.
         };
 
         document.addEventListener('keydown', handleKeyDown);

@@ -12,6 +12,7 @@ import { SITE_URL } from '../utils/siteUrl';
 import { copyText } from '../utils/clipboard';
 import { formatDate, formatMonth, relativeDate } from '../utils/dates';
 import type { TeacherDetail, Teacher, Review, ReviewReply, ReviewQuery } from '../types';
+import { displayDepartment } from '../utils/departments';
 
 interface TeacherDetailViewProps {
     selectedTeacher: TeacherDetail;
@@ -133,7 +134,7 @@ const TeacherDetailView: React.FC<TeacherDetailViewProps> = ({
 
     // Sharing: WhatsApp is where UMT students actually pass links around.
     const shareUrl = `${SITE_URL}/teacher/${selectedTeacher.id}`;
-    const shareText = `${selectedTeacher.name}${selectedTeacher.department ? ` (${selectedTeacher.department})` : ''} ke baare mein students ke reviews dekho:`;
+    const shareText = `${selectedTeacher.name}${displayDepartment(selectedTeacher.department) ? ` (${displayDepartment(selectedTeacher.department)})` : ''} ke baare mein students ke reviews dekho:`;
     const whatsappHref = `https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`;
     const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
@@ -196,12 +197,13 @@ const TeacherDetailView: React.FC<TeacherDetailViewProps> = ({
                         <Avatar
                             name={selectedTeacher.name}
                             imageUrl={selectedTeacher.image_url}
+                            department={selectedTeacher.department}
                             className="teacher-detail-image"
                             size={116}
                             priority
                         />
                         <div className="profile-hero-main">
-                            <p className="profile-eyebrow">{selectedTeacher.department || 'UMT Faculty'}</p>
+                            <p className="profile-eyebrow">{displayDepartment(selectedTeacher.department) || 'UMT Faculty'}</p>
                             <h1>{selectedTeacher.name}</h1>
                             {(selectedTeacher.avg_quality != null || selectedTeacher.avg_attendance != null || selectedTeacher.avg_grading != null) && (
                                 <div className="profile-rating">
@@ -544,7 +546,7 @@ const TeacherDetailView: React.FC<TeacherDetailViewProps> = ({
             <QASection teacherId={selectedTeacher.id} teacherName={selectedTeacher.name || 'this teacher'} />
         </LazySection>
 
-        {relatedTeachers.length > 0 && (
+        {relatedTeachers.length > 0 && displayDepartment(selectedTeacher.department) && (
             <LazySection
                 className="related-teachers-lazy"
                 placeholder={<div className="related-teachers" style={{ minHeight: '60px' }} />}
@@ -560,10 +562,10 @@ const TeacherDetailView: React.FC<TeacherDetailViewProps> = ({
                                 className="related-teacher-card"
                                 onClick={() => onTeacherClick(teacher)}
                             >
-                                <Avatar name={teacher.name} imageUrl={teacher.image_url} className="related-teacher-avatar" size={44} />
+                                <Avatar name={teacher.name} imageUrl={teacher.image_url} department={teacher.department} className="related-teacher-avatar" size={44} />
                                 <span className="related-teacher-text">
                                     <span className="related-teacher-name">{teacher.name}</span>
-                                    <span className="related-teacher-dept">{teacher.department}</span>
+                                    <span className="related-teacher-dept">{displayDepartment(teacher.department) || '—'}</span>
                                     <span className="teacher-card-meta">
                                         <TeacherRatingLine avgQuality={teacher.avg_quality} ratingCount={teacher.rating_count} />
                                         <span className={`related-teacher-count${teacher.review_count === 0 ? ' zero' : ''}`}>

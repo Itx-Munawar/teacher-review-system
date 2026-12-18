@@ -142,8 +142,9 @@ const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
     onSubmit,
     onClose,
 }) => {
-    const trapRef = useFocusTrap(true);
     const commentRef = useRef<HTMLTextAreaElement>(null);
+    const courseTriggerRef = useRef<HTMLButtonElement>(null);
+    const courseBackRef = useRef<HTMLButtonElement>(null);
 
     // Approved community-added courses, merged into the built-in list
     const [customCourses, setCustomCourses] = useState<string[]>([]);
@@ -173,6 +174,29 @@ const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
     const openCoursePage = () => {
         setCoursePageOpen(true);
     };
+    const closeCoursePage = () => {
+        setCoursePageOpen(false);
+    };
+
+    // Focus trap + Escape: Escape closes the course picker first, then the sheet.
+    const trapRef = useFocusTrap(true, () => {
+        if (coursePageOpen) closeCoursePage();
+        else onClose();
+    });
+
+    // Move focus into the course picker when it opens, and back to the field
+    // that opened it when it closes (both are the same sheet, so the trap
+    // above keeps focus inside either way).
+    const coursePageWasOpen = useRef(false);
+    useEffect(() => {
+        if (coursePageOpen) {
+            coursePageWasOpen.current = true;
+            courseBackRef.current?.focus();
+        } else if (coursePageWasOpen.current) {
+            coursePageWasOpen.current = false;
+            courseTriggerRef.current?.focus();
+        }
+    }, [coursePageOpen]);
     const handleCoursesChange = (next: string[]) => {
         const known = new Set(allCourses.map(c => c.toLowerCase()));
         next.forEach(course => {
@@ -187,20 +211,6 @@ const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
         setReviewCourses(next);
     };
 
-    // Close on Escape key — close the course picker first, then the sheet
-    useEffect(() => {
-        const handleEscape = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                if (coursePageOpen) {
-                    setCoursePageOpen(false);
-                    return;
-                }
-                onClose();
-            }
-        };
-        document.addEventListener('keydown', handleEscape);
-        return () => document.removeEventListener('keydown', handleEscape);
-    }, [onClose, coursePageOpen]);
 
     // Draft safety: form state lives in App, so closing never loses text;
     // an accidental overlay tap with a draft in progress does not close.
@@ -215,12 +225,13 @@ const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
                 onClick={(e) => e.stopPropagation()}
                 role="dialog"
                 aria-modal="true"
-                aria-label={`Write a review for ${selectedTeacher.name}`}
+                aria-labelledby={coursePageOpen ? undefined : 'review-modal-title'}
+                aria-label={coursePageOpen ? `Select courses for your review of ${selectedTeacher.name}` : undefined}
             >
                 {!coursePageOpen && (
-                    <h3 className="review-form-title" id="review-modal-title">
+                    <h2 className="review-form-title" id="review-modal-title">
                         <Icon name="edit" size={20} /> Write a review for {selectedTeacher.name}
-                    </h3>
+                    </h2>
                 )}
                 {reviewError && (
                     <div className="error-message" role="alert" aria-live="assertive">
@@ -228,12 +239,13 @@ const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
                     </div>
                 )}
                 {coursePageOpen ? (
-                    <div className="course-picker-page" role="dialog" aria-label="Select courses">
+                    <div className="course-picker-page" role="group" aria-label="Select courses">
                         <div className="course-picker-header">
                             <button
+                                ref={courseBackRef}
                                 type="button"
                                 className="course-picker-back"
-                                onClick={() => setCoursePageOpen(false)}
+                                onClick={closeCoursePage}
                                 aria-label="Back to review form"
                             >
                                 ‹ Back
@@ -250,7 +262,7 @@ const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
                             onChange={handleCoursesChange}
                             options={allCourses}
                             variant="page"
-                            onDone={() => setCoursePageOpen(false)}
+                            onDone={closeCoursePage}
                         />
                     </div>
                 ) : (
@@ -261,7 +273,7 @@ const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
                     <section className="form-section" aria-label="Step 1: rate this teacher">
                         <div className="form-section-head">
                             <span className="form-section-num">1</span>
-                            <h4 className="form-section-title">Rate this teacher</h4>
+                            <h3 className="form-section-title">Rate this teacher</h3>
                             <span className="form-section-hint">optional, but helpful</span>
                         </div>
                         <StarRatingInput
@@ -290,16 +302,19 @@ const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
                     <section className="form-section" aria-label="Step 2: courses">
                         <div className="form-section-head">
                             <span className="form-section-num">2</span>
-                            <h4 className="form-section-title">Courses</h4>
+                            <h3 className="form-section-title">Courses</h3>
                         </div>
                         {/* Both variants are rendered; CSS picks per breakpoint
                             (same 768px query as the sheet styles, so JS state and
                             styling can never disagree). */}
                         <button
+                            ref={courseTriggerRef}
                             type="button"
                             className="course-field-link course-mobile-trigger"
                             onClick={openCoursePage}
                             aria-haspopup="dialog"
+                            aria-expanded={coursePageOpen}
+                            aria-label={`Courses: ${reviewCourses.length === 0 ? 'none selected, tap to choose' : reviewCourses.join(', ')}`}
                         >
                             <span className={`course-field-link-text ${reviewCourses.length === 0 ? 'placeholder' : ''}`}>
                                 {reviewCourses.length === 0
@@ -324,7 +339,7 @@ const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
                     <section className="form-section" aria-label="Step 3: your review">
                         <div className="form-section-head">
                             <span className="form-section-num">3</span>
-                            <h4 className="form-section-title">Your review</h4>
+                            <h3 className="form-section-title">Your review</h3>
                             <span className="form-section-hint">required</span>
                         </div>
                         <textarea
@@ -338,6 +353,7 @@ const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
                             minLength={5}
                             maxLength={1000}
                             aria-required="true"
+                            aria-label="Your review"
                             aria-describedby="review-comment-help"
                         />
                         <ReviewTopicChips
@@ -362,7 +378,7 @@ const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
 
                     <section className="form-section" aria-label="Your name (optional)">
                         <div className="form-section-head">
-                            <h4 className="form-section-title">Your name</h4>
+                            <h3 className="form-section-title">Your name</h3>
                             <span className="form-section-hint">optional</span>
                         </div>
                         <input
@@ -371,6 +387,7 @@ const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
                             value={reviewUserName}
                             onChange={(e) => setReviewUserName(e.target.value)}
                             placeholder="Leave blank to stay anonymous"
+                            aria-label="Your name (optional)"
                             autoComplete="name"
                         />
                     </section>

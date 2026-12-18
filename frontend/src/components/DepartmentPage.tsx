@@ -6,6 +6,7 @@ import Avatar from './Avatar';
 import { TeacherCardSkeleton } from './Skeleton';
 import { SITE_URL } from '../utils/siteUrl';
 import { applySeo } from '../utils/seo';
+import { displayDepartment, isJunkDepartment } from '../utils/departments';
 
 interface Teacher {
     id: number;
@@ -18,6 +19,10 @@ interface Teacher {
 const DepartmentPage: React.FC = () => {
     const { name } = useParams<{ name: string }>();
     const department = decodeURIComponent(name || '');
+    // Placeholder values in the data ("journals", "No idea", "Visiting", …)
+    // are not departments: no listing page for them (teachers stay
+    // searchable from home). See utils/departments.ts.
+    const junkDepartment = isJunkDepartment(department);
     const [teachers, setTeachers] = useState<Teacher[]>([]);
     const [loading, setLoading] = useState(true);
     const [loadingMore, setLoadingMore] = useState(false);
@@ -34,6 +39,16 @@ const DepartmentPage: React.FC = () => {
     const loadGeneration = useRef(0);
 
     useEffect(() => {
+        if (junkDepartment) {
+            applySeo({
+                title: 'Department not found | UMT Teacher Reviews',
+                description: 'Browse UMT Lahore teachers and read anonymous student reviews.',
+                url: `${SITE_URL}/`,
+                noindex: true,
+            });
+            setLoading(false);
+            return undefined;
+        }
         const baseUrl = SITE_URL;
         const title = `${department} Teachers | UMT Teacher Reviews`;
         const description = `Browse ${department} teachers at UMT Lahore. Read anonymous student reviews and find the best professors.`;
@@ -58,7 +73,7 @@ const DepartmentPage: React.FC = () => {
             if (!cancelled) setLoading(false);
         });
         return () => { cancelled = true; };
-    }, [department, retryCount]);
+    }, [department, retryCount, junkDepartment]);
 
     // An empty result usually means the department name in the URL is wrong
     // (or the department was renamed), so keep the soft-404 out of the index.
@@ -68,9 +83,9 @@ const DepartmentPage: React.FC = () => {
         if (loading) return;
         const robots = document.head.querySelector('meta[name="robots"]');
         if (robots) {
-            robots.setAttribute('content', !loadError && teachers.length === 0 ? 'noindex, nofollow' : 'index, follow');
+            robots.setAttribute('content', junkDepartment || (!loadError && teachers.length === 0) ? 'noindex, nofollow' : 'index, follow');
         }
-    }, [loading, teachers.length, loadError]);
+    }, [loading, teachers.length, loadError, junkDepartment]);
 
     // The API pages at 20 rows by default; the largest department has ~290
     // teachers, so the first page alone used to hide most of it.
@@ -93,6 +108,18 @@ const DepartmentPage: React.FC = () => {
             setLoadingMore(false);
         }
     };
+
+    if (junkDepartment) {
+        return (
+            <div className="app">
+                <header className="header">
+                    <h1 style={{ margin: 0 }} className="dept-page-title">Department not found</h1>
+                    <p>This is not a UMT department. Teachers are still searchable from the home page.</p>
+                    <Link to="/" className="admin-login-btn">← Back to Home</Link>
+                </header>
+            </div>
+        );
+    }
 
     return (
         <div className="app">
@@ -138,10 +165,10 @@ const DepartmentPage: React.FC = () => {
                                             style={{ display: 'contents' }}
                                             aria-label={`View reviews for ${teacher.name}`}
                                         >
-                                            <Avatar name={teacher.name} imageUrl={teacher.image_url} className="teacher-card-image" priority={index < 6} />
+                                            <Avatar name={teacher.name} imageUrl={teacher.image_url} department={teacher.department} className="teacher-card-image" size={56} priority={index < 6} />
                                             <div className="teacher-card-info">
                                                 <h3>{teacher.name}</h3>
-                                                <p className="department">{teacher.department}</p>
+                                                <p className="department">{displayDepartment(teacher.department) || '—'}</p>
                                                 <span className="reviews-count">{teacher.review_count} {teacher.review_count === 1 ? 'review' : 'reviews'}</span>
                                             </div>
                                         </Link>

@@ -7,6 +7,7 @@ import Icon from './Icon';
 import { StarRating } from './StarRating';
 import { timeAgo } from '../utils/timeAgo';
 import type { Teacher, TeacherDetail } from '../types';
+import { displayDepartment } from '../utils/departments';
 
 interface CompareViewProps {
     compareDetails: TeacherDetail[];
@@ -78,13 +79,14 @@ const CompareView: React.FC<CompareViewProps> = ({
                                             <Avatar
                                                 name={teacher.name}
                                                 imageUrl={teacher.image_url}
+                                                department={teacher.department}
                                                 className="compare-selected-photo"
-                                                size={64}
+                                                size={56}
                                             />
                                         </div>
                                         <div className="compare-selected-info">
                                             <span className="compare-selected-name">{teacher.name}</span>
-                                            <span className="compare-selected-dept">{teacher.department}</span>
+                                            <span className="compare-selected-dept">{displayDepartment(teacher.department) || '—'}</span>
                                         </div>
                                         <button
                                             className="compare-selected-remove"
@@ -119,10 +121,10 @@ const CompareView: React.FC<CompareViewProps> = ({
                                     {compareDetails.map((t) => (
                                         <th key={t.id} className="compare-teacher-cell">
                                             <div className="compare-table-teacher">
-                                                <Avatar name={t.name} imageUrl={t.image_url} className="compare-table-avatar" size={72} />
+                                                <Avatar name={t.name} imageUrl={t.image_url} department={t.department} className="compare-table-avatar" size={68} />
                                                 <div className="compare-table-teacher-info">
                                                     <span className="compare-table-name">{t.name}</span>
-                                                    <span className="compare-table-dept">{t.department}</span>
+                                                    <span className="compare-table-dept">{displayDepartment(t.department) || '—'}</span>
                                                 </div>
                                                 <button
                                                     onClick={() => handleRemove(t.id)}

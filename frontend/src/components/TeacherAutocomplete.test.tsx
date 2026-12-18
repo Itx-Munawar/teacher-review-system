@@ -69,4 +69,27 @@ describe('TeacherAutocomplete — mouse selection (regression)', () => {
         expect(onSelect).toHaveBeenCalledTimes(1);
         expect(onSelect).toHaveBeenCalledWith(ALI_HARRIS);
     });
+
+    it('exposes combobox semantics and closes on Escape', async () => {
+        setup();
+        const input = screen.getByRole('combobox', { name: 'Search by teacher or department' });
+        expect(input).toHaveAttribute('aria-expanded', 'false');
+        expect(input).toHaveAttribute('aria-autocomplete', 'list');
+
+        fireEvent.focus(input);
+        fireEvent.change(input, { target: { value: 'Ali' } });
+
+        const option = await waitFor(() => screen.getByRole('option', { name: /Ali Harris/ }));
+        expect(input).toHaveAttribute('aria-expanded', 'true');
+        expect(input.getAttribute('aria-controls')).toBeTruthy();
+        expect(document.getElementById(input.getAttribute('aria-controls')!)).toBe(screen.getByRole('listbox'));
+
+        fireEvent.keyDown(input, { key: 'ArrowDown' });
+        expect(input).toHaveAttribute('aria-activedescendant', option.id);
+        expect(option).toHaveAttribute('aria-selected', 'true');
+
+        fireEvent.keyDown(input, { key: 'Escape' });
+        expect(input).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryByRole('option')).toBeNull();
+    });
 });

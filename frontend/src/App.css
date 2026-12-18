@@ -59,7 +59,7 @@ body {
     z-index: 1;
 }
 
-.header h1 {
+.header h1, .header .header-brand-title {
     margin-bottom: 0.5rem;
 }
 
@@ -217,23 +217,6 @@ body {
     top: 0;
 }
 
-.teacher-name-heading {
-    font-size: 2.5rem;
-    font-weight: 600;
-    margin-bottom: 0.5rem;
-    display: inline-block;
-    padding-bottom: 0.5rem;
-    text-align: center;
-    margin-top: 0;
-}
-
-.teacher-department {
-    font-size: 1.2rem;
-    color: #1f3870;
-    margin-bottom: 1rem;
-    font-weight: 600;
-    text-align: center;
-}
 
 .btn-write-review {
     padding: 12px 26px;
@@ -418,11 +401,6 @@ body {
     font-weight: 600;
 }
 
-.searchable-dropdown-empty {
-    padding: 1rem;
-    text-align: center;
-    font-size: 0.9rem;
-}
 
 /* Multi-select chips */
 .searchable-dropdown-chips {
@@ -546,37 +524,6 @@ body {
     margin-bottom: 6px;
 }
 
-.form-group {
-    margin-bottom: 1rem;
-}
-
-.form-group label {
-    display: block;
-    margin-bottom: 0.5rem;
-    font-weight: 600;
-    color: #1a2033;
-}
-
-.form-group select,
-.form-group input,
-.form-group textarea {
-    width: 100%;
-    padding: 0.8rem 1rem;
-    border: 2px solid rgba(226, 228, 233, 0.9);
-    border-radius: 12px;
-    font-size: 1rem;
-    font-family: inherit;
-    background: white;
-    transition: color 160ms var(--ease-out, ease), background-color 160ms var(--ease-out, ease), border-color 160ms var(--ease-out, ease), box-shadow 160ms var(--ease-out, ease), opacity 160ms var(--ease-out, ease), transform 160ms var(--ease-out, ease);
-}
-
-.form-group select:focus,
-.form-group input:focus,
-.form-group textarea:focus {
-    outline: none;
-    border-color: transparent;
-    box-shadow: 0 0 0 3px rgba(36, 64, 130, 0.3);
-}
 
 .form-buttons {
     display: flex;
@@ -594,23 +541,6 @@ body {
     flex: 1;
 }
 
-/* Reviews Section */
-
-.reviews-header {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
-}
-
-.reviews-header h3 {
-    text-align: center;
-    margin-bottom: 0;
-    color: #1a2033;
-    font-size: 1.4rem;
-    font-weight: 600;
-}
 
 .review-card {
     backdrop-filter: blur(6px);
@@ -786,13 +716,6 @@ body {
     opacity: 0.9;
 }
 
-.welcome-hint-desktop {
-    display: block;
-}
-
-.welcome-hint-mobile {
-    display: none;
-}
 
 /* Login Form */
 .login-form-container {
@@ -1032,23 +955,6 @@ body {
     
 }
 
-.admin-teachers-list,
-.admin-reviews-list {
-    max-height: 400px;
-    overflow-y: auto;
-}
-
-.admin-teacher-item,
-.admin-review-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.75rem;
-    background: white;
-    margin-bottom: 0.5rem;
-    border-radius: 12px;
-    border: 1px solid rgba(226, 228, 233, 0.8);
-}
 
 .admin-item {
     display: flex !important;
@@ -1558,28 +1464,6 @@ body {
     animation: loading 1.4s infinite;
 }
 
-.skeleton-image {
-    border-radius: 50%;
-    background: #e6e8ec;
-}
-
-.skeleton-text {
-    flex: 1;
-}
-
-.skeleton-text-line {
-    height: 12px;
-    background: linear-gradient(90deg, #eef0f3, #e6e8ec, #eef0f3);
-    border-radius: 6px;
-}
-
-.skeleton-text-line:first-child {
-    width: 70%;
-}
-
-.skeleton-text-line:last-child {
-    width: 40%;
-}
 
 @keyframes loading {
     0% { background-position: 200% 0; }
@@ -2104,13 +1988,11 @@ body {
         display: none;
     }
 
-    .header h1 {
+    .header h1, .header .header-brand-title {
         font-size: 1.5rem;
     }
 
-    .teacher-name-heading {
-        font-size: 1.8rem;
-    }
+    
 
     .form-buttons {
         flex-direction: column;
@@ -2120,12 +2002,7 @@ body {
         flex-direction: column;
     }
 
-    .admin-teacher-item,
-    .admin-review-item {
-        flex-direction: column;
-        gap: 10px;
-        text-align: center;
-    }
+    
 }
 
 /* ========== MOBILE FIRST ========== */
@@ -2317,7 +2194,7 @@ body {
         margin-bottom: 0.5rem;
     }
 
-    .header h1 {
+    .header h1, .header .header-brand-title {
         font-size: 1.2rem;
     }
 }
@@ -2335,7 +2212,7 @@ body {
         height: 44px !important;
     }
 
-    .header h1 {
+    .header h1, .header .header-brand-title {
         font-size: 1.3rem;
         margin-bottom: 0.25rem;
     }
@@ -2419,13 +2296,9 @@ body {
         padding-top: 0;
     }
 
-    .teacher-name-heading {
-        font-size: 1.6rem;
-    }
+    
 
-    .teacher-department {
-        font-size: 0.95rem;
-    }
+    
 
     .back-button {
         width: 100%;
@@ -2458,13 +2331,7 @@ body {
         font-size: 1.25rem;
     }
 
-    /* Forms */
-    .form-group select,
-    .form-group input,
-    .form-group textarea {
-        padding: 12px 14px;
-        font-size: 16px;
-    }
+    
 
     /* Q&A */
     .qa-item {
@@ -2644,13 +2511,9 @@ body {
         font-size: 0.85rem;
     }
 
-    .welcome-hint-desktop {
-        display: none;
-    }
+    
 
-    .welcome-hint-mobile {
-        display: block;
-    }
+    
 
     /* Department chips */
     .department-links-list {
@@ -2917,11 +2780,6 @@ body {
     font-size: 0.9rem;
 }
 
-.qa-input-row {
-    display: flex;
-    gap: 10px;
-    align-items: flex-end;
-}
 
 .qa-landscape-input {
     flex: 1;
@@ -2951,25 +2809,6 @@ body {
     flex-shrink: 0;
 }
 
-@media (max-width: 600px) {
-    .qa-input-row {
-        flex-direction: column;
-        align-items: stretch;
-    }
-}
-
-.qa-label {
-    display: block;
-    font-weight: 600;
-    margin-bottom: 6px;
-    color: #475569;
-}
-
-.qa-empty {
-    color: #64748b;
-    font-size: 0.9rem;
-    padding: 8px 0;
-}
 
 .qa-list {
     display: flex;
@@ -3486,9 +3325,6 @@ body {
     padding-bottom: 0.9rem;
 }
 
-.header-scrolled .header-tagline {
-    display: none;
-}
 
 .header-scrolled .header-logo {
     height: 42px;
@@ -4061,11 +3897,7 @@ body {
         padding: 1rem;
     }
 
-    /* Improved header spacing */
-
-    .header-tagline {
-        font-size: 0.8rem;
-    }
+    
 
     /* Better modal on mobile */
     .modal-content {
@@ -4097,9 +3929,6 @@ body {
     }
 }
 
-.scroll-to-top-visible {
-    animation: scroll-fade-in 0.3s ease-out;
-}
 
 /* ========== PAGE TRANSITIONS ========== */
 .page-enter {
@@ -4901,14 +4730,6 @@ body {
     min-height: 64px;
 }
 
-.skeleton-image {
-    width: 40px;
-    height: 40px;
-}
-
-.skeleton-text-line {
-    margin: 5px 0;
-}
 
 /* ---- Header: the page title should not outrank the content ---- */
 
@@ -5045,10 +4866,6 @@ body {
     box-shadow: 0 8px 20px -16px rgba(16, 20, 32, 0.6);
 }
 
-.profile-topbar-note {
-    font-weight: 600;
-    text-transform: none;
-}
 
 /* ---- hero ---- */
 .profile-hero {
@@ -5205,14 +5022,6 @@ body {
     margin-bottom: 16px;
 }
 
-.section-eyebrow {
-    margin: 0 0 4px;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.005em;
-    text-transform: none;
-    color: var(--gold-deep);
-}
 
 .section-head h2,
 .section-head h3 {
@@ -5614,9 +5423,7 @@ body {
 }
 
 @media (max-width: 420px) {
-    .profile-topbar-note {
-        display: none;
-    }
+    
 
     /* Stack the portrait above the name so long names keep two lines. */
     .profile-hero-row {
@@ -5797,7 +5604,7 @@ select:focus-visible {
     text-align: center;
 }
 
-.header h1 {
+.header h1, .header .header-brand-title {
     font-family: var(--font-display);
     font-size: clamp(1.3rem, 2.6vw, 1.9rem);
     font-weight: 600;
@@ -5805,7 +5612,7 @@ select:focus-visible {
     text-shadow: none;
 }
 
-.header .header-brand h1 {
+.header .header-brand h1, .header .header-brand .header-brand-title {
     font-size: clamp(1.15rem, 1.9vw, 1.55rem);
     letter-spacing: 0.01em;
 }
@@ -5849,11 +5656,6 @@ select:focus-visible {
     text-shadow: none;
 }
 
-.header:has(.header-top) .header-tagline {
-    grid-area: tagline;
-    margin: 3px 0 0 62px;
-    font-size: 0.84rem;
-}
 
 .header:not(:has(.header-top)) p {
     margin: 0;
@@ -6617,9 +6419,6 @@ select:focus-visible {
     background: #333741;
 }
 
-.searchable-dropdown-empty {
-    color: var(--muted);
-}
 
 .searchable-dropdown-list::-webkit-scrollbar-thumb {
     background: #c3d1ee;
@@ -7648,11 +7447,7 @@ select:focus-visible {
         padding: 0.75rem 1rem 0.9rem;
     }
 
-    .header:has(.header-top) .header-tagline {
-        margin: 4px 0 0;
-        font-size: 0.76rem;
-        text-align: center;
-    }
+    
 
     .header:has(.header-top) .header-actions {
         flex-direction: column;
@@ -7664,7 +7459,7 @@ select:focus-visible {
         gap: 10px;
     }
 
-    .header .header-brand h1 {
+    .header .header-brand h1, .header .header-brand .header-brand-title {
         font-size: 1.08rem;
     }
 
@@ -7860,12 +7655,6 @@ a.header-brand:focus-visible {
     margin-bottom: 1.1rem;
 }
 
-.questions-view-eyebrow {
-    margin: 0 0 0.5rem;
-    color: var(--gold-deep);
-    font-weight: 600;
-    text-transform: none;
-}
 
 .questions-view-title {
     display: flex;
@@ -7979,39 +7768,6 @@ a.header-brand:focus-visible {
     display: none;
 }
 
-.welcome-crest {
-    display: flex;
-    margin: 0 0 1.15rem;
-}
-
-.welcome-crest-plate {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 96px;
-    height: 96px;
-    padding: 12px;
-    border-radius: 50%;
-    background: #fffdfa;
-    box-shadow:
-        inset 0 0 0 1px rgba(36, 64, 130, 0.55),
-        0 20px 40px -28px rgba(23, 13, 33, 0.75);
-}
-
-.welcome-crest-img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-}
-
-.welcome-message .welcome-eyebrow {
-    max-width: none;
-    margin: 0 0 0.8rem;
-    color: var(--gold-deep);
-    font-weight: 600;
-    text-transform: none;
-}
 
 @media (max-width: 768px) {
     .questions-view-hero {
@@ -8038,16 +7794,9 @@ a.header-brand:focus-visible {
         padding: 8px 10px;
     }
 
-    .welcome-crest-plate {
-        width: 84px;
-        height: 84px;
-        padding: 10px;
-    }
+    
 
-    .welcome-message .welcome-eyebrow {
-        font-size: 0.55rem;
-        letter-spacing: 0.11em;
-    }
+    
 
     /* On phones the timestamp cannot share the row with the text: the text
        would collapse to a word-per-line column. Give it its own line,
@@ -8248,7 +7997,7 @@ body {
     -webkit-backdrop-filter: none;
 }
 
-.header h1 {
+.header h1, .header .header-brand-title {
     color: #FBF5E9;
     letter-spacing: 0.005em;
 }
@@ -8654,19 +8403,6 @@ body {
     line-height: var(--leading-body);
 }
 
-.welcome-message .welcome-trust {
-    margin-top: var(--space-4);
-    color: var(--gold-deep);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.005em;
-    text-transform: none;
-}
-
-.welcome-message .welcome-eyebrow {
-    font-size: 0.6875rem;
-    letter-spacing: 0.12em;
-}
 
 .department-links {
     border-top: 1px solid var(--line);
@@ -8695,12 +8431,6 @@ body {
     transform: none;
 }
 
-/* ---- teacher detail: a flat plum reading room ---- */
-.profile-topbar-note {
-    color: var(--muted);
-    font-size: 0.6875rem;
-    letter-spacing: 0.12em;
-}
 
 .back-button {
     width: auto;
@@ -8910,10 +8640,6 @@ body {
     width: auto;
 }
 
-.questions-view-eyebrow {
-    font-size: 0.6875rem;
-    letter-spacing: 0.14em;
-}
 
 .questions-view-count {
     font-size: 0.75rem;
@@ -9236,13 +8962,10 @@ body {
 .skeleton-review-card,
 .skeleton-compare {
     background: var(--surface-2);
-    animation: none !important;
+    animation: none;
 }
 
 /* ---- remove the old tilt and glass effects ---- */
-.tilt-card {
-    transform: none !important;
-}
 
 .tilt-card.with-glare::after {
     display: none;
@@ -9482,23 +9205,6 @@ body {
     text-transform: none;
 }
 
-.teacher-detail .ai-summary-badge {
-    margin-left: auto;
-    padding: 2px 9px;
-    border-radius: 999px;
-    background: rgba(36, 64, 130, 0.16);
-    font-size: 0.7rem;
-    letter-spacing: 0;
-    text-transform: none;
-    font-weight: 600;
-}
-
-.teacher-detail .ai-summary-overview {
-    margin: 10px 0 0;
-    font-size: 0.95rem;
-    line-height: 1.55;
-    color: var(--ink, #16181d);
-}
 
 .teacher-detail .ai-summary-lists {
     display: grid;
@@ -9796,20 +9502,6 @@ body {
     transform: none;
 }
 
-.profile-topbar-crumb {
-    min-width: 0;
-    overflow: hidden;
-    color: var(--tp-muted);
-    font-size: 0.8125rem;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-.profile-topbar-crumb::before {
-    content: '/';
-    margin-right: 10px;
-    color: var(--tp-line);
-}
 
 /* ---- hero ---- */
 .teacher-detail .profile-hero {
@@ -9871,15 +9563,6 @@ body {
     overflow-wrap: anywhere;
 }
 
-.profile-hero-sub {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 8px 0 0;
-    color: #d4d7de;
-    font-size: 0.875rem;
-    font-weight: 500;
-}
 
 /* stats: three equal tiles, big readable numbers */
 .teacher-detail .profile-stats {
@@ -10798,9 +10481,7 @@ body {
         padding: 16px;
     }
 
-    .teacher-detail .ai-summary-overview {
-        font-size: 1rem;
-    }
+    
 
     /* one swipeable row of course chips instead of a tall block */
     .teacher-detail .review-toolbar {
@@ -10974,52 +10655,6 @@ body {
     display: none !important;
 }
 
-.home-hero-glow {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    background: rgba(36, 64, 130, 0.13);
-    pointer-events: none;
-}
-
-/* Badge with an inner chip ("UMT Lahore" + one line) */
-.home-badge {
-    display: inline-flex !important;
-    align-items: center;
-    gap: 10px;
-    max-width: none !important;
-    margin: 0 0 1.4rem !important;
-    padding: 4px 14px 4px 4px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-pill);
-    background: var(--surface);
-    color: var(--muted) !important;
-    font-size: 0.8125rem !important;
-    line-height: 1.2 !important;
-}
-
-.home-badge-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px 4px 4px;
-    border-radius: var(--r-pill);
-    background: var(--ink);
-    color: var(--cream);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.01em;
-}
-
-.home-badge-chip img {
-    width: 18px;
-    height: 18px;
-    padding: 1px;
-    border-radius: 50%;
-    background: #fff;
-    object-fit: contain;
-}
 
 /* Headline: two hand-broken lines, the second a muted italic accent */
 .home-title,
@@ -11038,11 +10673,6 @@ body {
     display: block;
 }
 
-.home-title-accent {
-    color: #6e7586;
-    font-style: normal;
-    font-weight: 400;
-}
 
 /* The hero panel is a flex child; let it shrink instead of growing to fit the headline. */
 .main-content:has(.home-hero),
@@ -11097,26 +10727,12 @@ body {
     box-shadow: 0 1px 2px rgba(16, 20, 32, 0.12), 0 10px 24px -12px rgba(16, 20, 32, 0.55);
 }
 
-.home-cta-arrow {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.16);
-    color: #ffffff;
-    transition: transform 0.3s var(--ease-out);
-}
 
 .home-cta-primary:hover {
     
     box-shadow: 0 1px 2px rgba(16, 20, 32, 0.12), 0 16px 30px -14px rgba(16, 20, 32, 0.6);
 }
 
-.home-cta-primary:hover .home-cta-arrow {
-    
-}
 
 .home-cta-secondary {
     padding: 0 20px;
@@ -11138,34 +10754,6 @@ body {
     margin-bottom: 1.75rem;
 }
 
-.home-proof-faces {
-    display: inline-flex;
-    flex-shrink: 0;
-}
-
-.home-proof-faces .home-proof-face {
-    width: 36px !important;
-    height: 36px !important;
-    margin-left: -10px;
-    border: 2px solid var(--surface) !important;
-    border-radius: 50%;
-    box-shadow: 0 2px 6px -2px rgba(16, 20, 32, 0.3);
-}
-
-.home-proof-faces .home-proof-face:first-child {
-    margin-left: 0;
-}
-
-.home-proof-text {
-    color: var(--muted);
-    font-size: 0.875rem;
-    line-height: 1.4;
-}
-
-.home-proof-text strong {
-    color: var(--ink);
-    font-weight: 600;
-}
 
 /* Stats strip: big numerals, small tracked labels, 1px dividers */
 .home-stats {
@@ -11263,13 +10851,6 @@ body {
     text-transform: none;
 }
 
-.home-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--gold);
-    animation: homePulse 2.4s ease-in-out infinite;
-}
 
 .home-intro .home-title {
     margin: 0 0 14px;
@@ -11395,7 +10976,7 @@ html body .header-scrolled {
     border-bottom: 0;
 }
 html body .header::before { display: none; }
-html body .header h1 {
+html body .header h1, .header .header-brand-title {
     color: #ffffff;
     font-family: var(--font-sans);
     font-size: 1.125rem;
@@ -11613,7 +11194,7 @@ html body .app-footer a { color: #ffffff; }
 @media (max-width: 768px) {
     html body .header { padding: 10px 16px; }
     html body .header-logo { width: 40px; height: 40px; }
-    html body .header h1 { font-size: 1.0625rem; }
+    html body .header h1, .header .header-brand-title { font-size: 1.0625rem; }
     html body .menu-toggle { width: 44px; height: 44px; }
     html body .container { padding: 12px; gap: 12px; }
     html body .sidebar { padding: 12px; border-radius: var(--r-lg); }
@@ -12125,4 +11706,724 @@ html body .review-helpful { border-radius: var(--r-md) !important; }
     .share-prompt-copy { transition: none; }
     .needs-review-card:hover,
     .share-prompt-whatsapp:hover { transform: none; }
+}
+
+/* ==========================================================================
+   MOBILE POLISH (2026-12-17)
+   One phone layer on top of everything above; nothing here applies at
+   >=720px, so desktop layout is untouched. Students are mostly on phones:
+   44px tap targets, no meaningful text under 12px, sticky search/filter,
+   no horizontal overflow at 360-390px. Measured in headless Chromium at
+   360/390px (home, detail, review form, compare, Q&A, chat, menu).
+   ========================================================================== */
+
+/* Desktop: the wrapper is invisible, search/filter lay out as before. */
+.sidebar-tools { display: contents; }
+
+@media (max-width: 719px) {
+    /* ---------- 1. Tap targets: at least 44x44px ---------- */
+    button,
+    [role="button"],
+    select,
+    textarea,
+    input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) {
+        min-height: 44px;
+    }
+    button { min-width: 44px; }
+    /* Flex-sized nav/star rows size themselves; min-width would distort them. */
+    .bottom-nav-item,
+    .star-input-btn { min-width: 0; }
+    .star-input-btn { min-width: 44px; }
+
+    button,
+    a,
+    select,
+    label,
+    .teacher-card,
+    .compare-bar-name {
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+    }
+
+    /* Inline text actions get real padding instead of a 24px-tall word. */
+    .review-more,
+    .retry-btn,
+    .list-source-note .retry-btn,
+    .autocomplete-clear-btn,
+    .ai-summary-reviews-link,
+    .review-reply-trigger {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 6px 10px;
+    }
+    .footer-links a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 6px 8px;
+    }
+
+    /* Chips and pills that were 30-40px tall. */
+    .teacher-detail .course-chip,
+    .review-topic-chip,
+    .department-link-chip,
+    .teacher-detail .share-btn,
+    .teacher-detail .review-helpful,
+    .qa-reply-btn,
+    .course-picker-back,
+    .searchable-dropdown-done-btn,
+    .swipe-card-view-btn,
+    .compare-view-btn {
+        min-height: 44px;
+    }
+    .teacher-detail .course-chip { padding-block: 8px; }
+
+    /* Icon-only buttons: full square, icon stays centred. */
+    .menu-toggle,
+    .compare-toggle-btn,
+    .autocomplete-compare-btn,
+    .autocomplete-remove-btn,
+    .toast-dismiss,
+    .install-prompt-close,
+    .share-prompt-dismiss,
+    .compare-table-remove,
+    .compare-selected-remove,
+    .swipe-card-remove,
+    .modal-close-btn {
+        min-width: 44px;
+        min-height: 44px;
+    }
+    .autocomplete-remove-btn { opacity: 1; } /* hover-only reveal never shows on touch */
+
+    /* Compare swipe dots: 44px hit area, visual dot unchanged (::after). */
+    .swipe-indicator { width: 44px; height: 44px; }
+    .swipe-indicators { gap: 0; }
+
+    /* Admin checkboxes: bigger box (a 44px box would wreck the tables). */
+    input[type="checkbox"],
+    input[type="radio"] {
+        width: 26px;
+        height: 26px;
+        accent-color: var(--gold-deep, #244082);
+    }
+
+    /* ---------- 2. Micro-text: nothing meaningful under 12px ---------- */
+    .bottom-nav-label,
+    .footer-content p:first-child,
+    .home-intro-eyebrow,
+    .home-intro .home-stat-label,
+    .home-stat-label,
+    .welcome-message .welcome-eyebrow,
+    .profile-eyebrow,
+    .teacher-detail .profile-eyebrow,
+    .profile-stat-label,
+    .profile-topbar-note,
+    .section-eyebrow,
+    .section-pill,
+    .questions-view-eyebrow,
+    .teacher-detail .ai-summary-badge,
+    .teacher-detail .ai-summary-label,
+    .teacher-detail .ai-summary-note,
+    .ai-summary-chip,
+    .ai-summary-count,
+    .teacher-detail .course-chip-count,
+    .review-date,
+    .review-course,
+    .reviewer-badge,
+    .review-char-count,
+    .related-teacher-dept,
+    .related-teacher-count,
+    .department-link-chip,
+    .autocomplete-header,
+    .autocomplete-clear-btn,
+    .list-source-note,
+    .search-info,
+    .end-of-list,
+    .loading-more,
+    .qa-q-badge,
+    .qa-a-badge,
+    .form-section-num,
+    .form-section-hint,
+    .review-sheet .review-form-disclaimer,
+    .review-form-disclaimer,
+    .legal-updated,
+    .compare-bar-count,
+    .compare-bar-name,
+    .compare-clear-btn,
+    .compare-metric-cell,
+    .compare-table-dept,
+    .compare-snippet-author,
+    .admin-flag-badge,
+    .admin-pending-badge,
+    .admin-stat-label,
+    .admin-detail-review-date,
+    .course-picker-count,
+    .review-reply-meta,
+    .review-reply-hint,
+    .searchable-dropdown-done-btn {
+        font-size: 0.75rem; /* 12px floor */
+    }
+    /* Eyebrows: ease the tracking so 12px still fits one line at 360px. */
+    .home-intro-eyebrow,
+    .profile-eyebrow,
+    .section-eyebrow,
+    .questions-view-eyebrow,
+    .footer-content p:first-child { letter-spacing: 0.04em; }
+    /* Muted small print was ~3.7:1 (#7e8492 on white); use the standard
+       muted ink (~6:1) wherever it carries meaning. */
+    .review-sheet .review-form-disclaimer,
+    .review-form-disclaimer,
+    .teacher-detail .ai-summary-note,
+    .form-section-hint,
+    .review-char-count { color: var(--muted, #5d626c); }
+
+    /* ---------- 3. Sticky search + sort/filter bar ---------- */
+    .sidebar-tools {
+        display: block;
+        position: sticky;
+        top: env(safe-area-inset-top, 0px);
+        /* Below bottom nav (1500), chat (1450/1550) and modals (1600+). */
+        z-index: 900;
+        /* Bleed to the sidebar card edges so list rows never show through
+           the side gaps while scrolling under the bar. */
+        margin-inline: -1rem;
+        padding: 8px 1rem 10px;
+        background: var(--surface, #ffffff);
+        border-bottom: 1px solid var(--line, #e2e4e9);
+        box-shadow: 0 10px 18px -14px rgba(16, 20, 32, 0.35);
+    }
+    .sidebar .sidebar-tools .search-box {
+        position: static; /* the wrapper sticks now, not the search alone */
+        margin: 0;
+        padding: 0;
+    }
+    .sidebar-tools .search-input,
+    .sidebar-tools .filter-select { min-height: 44px; height: 44px; }
+    .sidebar-tools .search-info { margin-top: 6px; }
+    /* Sort + department side by side: a stacked pair made the sticky bar
+       ~170px tall, a fifth of the screen. */
+    .sidebar-tools .filter-bar {
+        flex-direction: row;
+        gap: 8px;
+        margin: 8px 0 0;
+    }
+    .sidebar-tools .filter-select {
+        min-width: 0;
+        padding-inline: 8px 22px;
+        text-overflow: ellipsis;
+    }
+    .sidebar-tools .filter-select:first-child { flex: 1 1 47%; }
+    .sidebar-tools .filter-select:last-child { flex: 1 1 53%; }
+    /* Suggestions must paint over the list below the sticky bar. */
+    .sidebar-tools .autocomplete-dropdown { z-index: 910; }
+
+    /* ---------- 4. Spacing / typography at 360-390px ---------- */
+    img, svg, video { max-width: 100%; }
+    .container, .sidebar, .main-content { min-width: 0; }
+
+    /* Home hero (compact intro above the list) */
+    .home-intro { padding-inline: 0; }
+    .home-intro .home-stat { padding-inline: 0.55rem; }
+    .home-intro .home-stat-value { font-size: 1.35rem; }
+    .home-intro .home-stat-label { line-height: 1.3; }
+
+    /* Needs-your-review cards: two-up, long department names wrap. */
+    .needs-review-card { padding: 14px 12px; min-width: 0; }
+    .needs-review-avatar { width: 48px; height: 48px; }
+    .needs-review-name,
+    .needs-review-dept { overflow-wrap: anywhere; }
+
+    /* Teacher rows: name/department shrink instead of pushing the + out. */
+    .teacher-card-info { min-width: 0; }
+    .teacher-card h3,
+    .teacher-card .department {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .teacher-card-meta { flex-wrap: wrap; row-gap: 2px; }
+
+    /* Teacher detail header: rating pills wrap under the stars. */
+    .profile-hero-main { min-width: 0; }
+    .profile-hero-main h1 { overflow-wrap: anywhere; }
+    .profile-rating {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 8px;
+    }
+    .profile-rating-pill { white-space: nowrap; }
+    .profile-stats { min-width: 0; }
+    .profile-stat { min-width: 0; }
+
+    /* AI summary: head wraps, rating bars keep label + score readable. */
+    .teacher-detail .ai-summary { padding: 14px; }
+    .teacher-detail .ai-summary-head { flex-wrap: wrap; row-gap: 6px; }
+    
+    .teacher-detail .ai-summary-lists { grid-template-columns: 1fr; }
+    .ai-summary-rating-label { min-width: 0; overflow-wrap: anywhere; }
+
+    /* Review cards: long words/URLs wrap, footer actions wrap. */
+    .review-card { min-width: 0; }
+    .review-comment,
+    .review-reply-text { overflow-wrap: anywhere; }
+    .review-header { flex-wrap: wrap; row-gap: 4px; }
+    .teacher-detail .review-course-filter {
+        scroll-padding-inline: 10px;
+        padding-bottom: 6px; /* room for the taller chips' focus ring */
+    }
+    .teacher-detail .review-sort select { min-height: 44px; }
+
+    /* Compare bar: sit above the bottom nav, full-width sheet style. */
+    .compare-bar {
+        left: 12px;
+        right: 12px;
+        bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+        transform: none;
+        max-width: none;
+        padding: 10px 12px;
+        row-gap: 8px;
+    }
+    .compare-bar-info { min-width: 0; flex: 1 1 100%; }
+    .compare-bar-names {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+    .compare-bar-name {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 6px 12px;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+    .compare-bar-actions { display: flex; gap: 8px; margin-left: auto; }
+    .compare-clear-btn,
+    .compare-go-btn {
+        min-height: 44px;
+        padding-inline: 16px;
+    }
+    /* The compare-bar theme above pins these sizes with !important. */
+    .compare-bar-name { font-size: 0.75rem !important; padding: 6px 12px !important; }
+    .compare-clear-btn { font-size: 0.75rem !important; }
+    .qa-form-buttons .qa-submit { min-height: 44px; }
+
+    /* Department chips + related teachers wrap instead of overflowing. */
+    .department-links-list { min-width: 0; }
+    .related-teacher-card { min-width: 0; }
+
+    /* ---------- 5. Inputs: 16px floor stops iOS zoom-on-focus ---------- */
+    input,
+    textarea,
+    select { font-size: 16px; }
+}
+
+@media (max-width: 719px) and (prefers-reduced-motion: reduce) {
+    .sidebar-tools,
+    .compare-bar,
+    .needs-review-card { transition: none; }
+}
+
+/* ==========================================================================
+   THEME TOGGLE + HOMEPAGE CONSISTENCY + SKELETONS + DARK MODE (2026-12-17)
+   Sits after the mobile-polish layer and only recolours / re-spaces; it
+   does not change layout sizes that layer measured, except the header
+   toggle (44px) it adds. Dark mode re-points the legacy tokens first
+   (most surfaces already read them), then overrides the surfaces that
+   still hardcode light colours. Gold stars stay gold in both themes.
+   ========================================================================== */
+
+/* ---- header theme toggle ---- */
+.header-top-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+}
+html body .theme-toggle {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: #ffffff;
+    cursor: pointer;
+}
+html body .theme-toggle:hover { background: rgba(255, 255, 255, 0.1); }
+html body .theme-toggle:focus-visible {
+    outline: 2px solid var(--focus-on-dark, #ffffff);
+    outline-offset: 2px;
+}
+
+/* ---- homepage consistency: one section rhythm, one heading scale ---- */
+html body .needs-review,
+html body .department-links {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    text-align: left;
+}
+html body .needs-review-head h3,
+html body .department-links h3,
+html body .related-teachers .section-head h3 {
+    margin: 0 0 0.5rem;
+    font-family: var(--font-sans);
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+    color: var(--ink);
+}
+html body .needs-review-head p { margin: 0; }
+
+/* ---- skeletons: one shimmer everywhere, static under reduced motion ---- */
+html body .skeleton,
+html body .teacher-detail .ai-summary-skeleton,
+html body .qa-skeleton-bar {
+    background: linear-gradient(90deg, var(--surface-2) 25%, var(--line) 50%, var(--surface-2) 75%);
+    background-size: 200% 100%;
+    animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+html body .skeleton-card,
+html body .skeleton-review-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    animation: none;
+}
+html body .skeleton-avatar,
+html body .skeleton-card-text,
+html body .skeleton-detail,
+html body .skeleton-compare { animation: none; }
+html body .skeleton-avatar { background: var(--surface-2); }
+@media (prefers-reduced-motion: reduce) {
+    html body .skeleton,
+    html body .teacher-detail .ai-summary-skeleton,
+    html body .qa-skeleton-bar { animation: none; }
+}
+
+/* ---- dark tokens: re-point every legacy name ---- */
+html[data-theme='dark'] {
+    color-scheme: dark;
+    --paper: #0e1320;
+    --paper-soft: #161d2e;
+    --paper-deep: #0a0f1a;
+    --surface: #161d2e;
+    --surface-2: #1c2539;
+    --ink: #eef1f8;
+    --ink-soft: #c9d2e4;
+    --muted: #a3aec4;
+    --line: #2a3550;
+    --line-strong: #3d4a6b;
+    --hairline: #2a3550;
+    /* --gold/--navy double as text/accent colour, so they lighten;
+       filled primary buttons are pinned back to deep navy below. */
+    --gold: #7d9bdb;
+    --gold-deep: #9db4e4;
+    --gold-soft: #33456e;
+    --cream: #161d2e;
+    --navy: #7d9bdb;
+    --navy-deep: #101a33;
+    --navy-tint: #1e2a47;
+    --plum-950: #0a0f1a;
+    --plum-900: #101a33;
+    --plum-800: #1c2539;
+    --plum-700: #2a3550;
+    --focus: #9db4e4;
+    --focus-on-dark: #ffffff;
+    --success: #4ade80;
+    --success-bg: #12291c;
+    --warning: #fbbf24;
+    --warning-bg: #2b2110;
+    --danger: #f87171;
+    --danger-bg: #2d1416;
+    --glass: rgba(22, 29, 46, 0.92);
+    --glass-strong: rgba(22, 29, 46, 0.98);
+    --glass-border: #2a3550;
+    --tp-card: #161d2e;
+    --tp-gold: #7d9bdb;
+    --tp-gold-deep: #9db4e4;
+    --tp-gold-tint: #1e2a47;
+    --tp-shadow: none;
+    --shadow-card: none;
+    --shadow-sheet: 0 -18px 50px -24px rgba(0, 0, 0, 0.8);
+}
+html[data-theme='dark'] .teacher-detail {
+    --tp-card: #161d2e;
+    --tp-ink: #eef1f8;
+    --tp-text: #dbe2f0;
+    --tp-muted: #a3aec4;
+    --tp-line: #2a3550;
+    --tp-line-soft: #232e47;
+    --tp-gold: #7d9bdb;
+    --tp-gold-deep: #9db4e4;
+    --tp-gold-tint: #1e2a47;
+    --tp-pro: #4ade80;
+    --tp-pro-bg: #12291c;
+    --tp-pro-line: #1f4a32;
+    --tp-con: #fbbf24;
+    --tp-con-bg: #2b2110;
+    --tp-con-line: #57431a;
+    --tp-shadow: none;
+}
+
+/* ---- dark base + chrome ---- */
+html[data-theme='dark'] body,
+html[data-theme='dark'] body .app { background: var(--paper); color: var(--ink); }
+html[data-theme='dark'] ::selection { background: rgba(125, 155, 219, 0.35); color: var(--ink); }
+html[data-theme='dark'] ::-webkit-scrollbar-track { background: rgba(42, 53, 80, 0.4); }
+html[data-theme='dark'] ::-webkit-scrollbar-thumb { background: #3d4a6b; }
+html[data-theme='dark'] body .header,
+html[data-theme='dark'] body .header-scrolled {
+    background: var(--navy-deep);
+    border-bottom: 1px solid var(--line);
+}
+html[data-theme='dark'] body .app-footer {
+    background: var(--navy-deep);
+    border-top: 1px solid var(--line);
+    color: #b9c4da;
+}
+html[data-theme='dark'] body .teacher-detail .profile-hero {
+    background: var(--navy-deep);
+    border: 1px solid var(--line);
+}
+html[data-theme='dark'] body .bottom-nav {
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+}
+html[data-theme='dark'] body .bottom-nav-item { color: var(--muted); }
+html[data-theme='dark'] body .bottom-nav-item-active { color: var(--gold-deep); }
+html[data-theme='dark'] body .bottom-nav-item-active .bottom-nav-icon { background: var(--surface-2); }
+
+/* ---- dark filled buttons: deep navy fill, white text (AA) ---- */
+html[data-theme='dark'] body .btn-submit,
+html[data-theme='dark'] body .btn-write-review:not(.profile-cta):not(.qa-ask-btn),
+html[data-theme='dark'] body .load-more-btn,
+html[data-theme='dark'] body .home-cta-primary,
+html[data-theme='dark'] body .modal-content .form-buttons .btn-submit,
+html[data-theme='dark'] body .login-form button[type='submit'],
+html[data-theme='dark'] body .chat-send-btn {
+    background: #2c4a94;
+    color: #ffffff;
+}
+html[data-theme='dark'] body .btn-submit:hover,
+html[data-theme='dark'] body .load-more-btn:hover,
+html[data-theme='dark'] body .home-cta-primary:hover,
+html[data-theme='dark'] body .login-form button[type='submit']:hover,
+html[data-theme='dark'] body .chat-send-btn:hover:not(:disabled) { background: #37579f; }
+html[data-theme='dark'] body .btn-submit:disabled { background: #3d4a6b; color: #c9d2e4; }
+html[data-theme='dark'] body .teacher-detail .profile-cta {
+    background: #ffffff;
+    color: #101a33;
+}
+html[data-theme='dark'] body .teacher-detail .profile-cta:hover { background: #dfe5f3; }
+
+/* ---- dark surfaces that hardcode white / light grey ---- */
+html[data-theme='dark'] body .sidebar,
+html[data-theme='dark'] body .main-content,
+html[data-theme='dark'] body .welcome-message,
+html[data-theme='dark'] body .modal-content,
+html[data-theme='dark'] body .review-card,
+html[data-theme='dark'] body .teacher-detail .review-card,
+html[data-theme='dark'] body .login-form,
+html[data-theme='dark'] body .legal-container,
+html[data-theme='dark'] body .legal-page,
+html[data-theme='dark'] body .compare-table,
+html[data-theme='dark'] body .compare-selected-card,
+html[data-theme='dark'] body .swipe-card,
+html[data-theme='dark'] body .autocomplete-dropdown,
+html[data-theme='dark'] body .searchable-dropdown-panel,
+html[data-theme='dark'] body .error-boundary-content,
+html[data-theme='dark'] body .admin-section,
+html[data-theme='dark'] body .install-prompt-content,
+html[data-theme='dark'] body .toast {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--line);
+}
+html[data-theme='dark'] body .modal-overlay { background: rgba(4, 6, 12, 0.72); }
+html[data-theme='dark'] body .compare-table thead th,
+html[data-theme='dark'] body .compare-metric-cell,
+html[data-theme='dark'] body .compare-snippet,
+html[data-theme='dark'] body .swipe-card-stats,
+html[data-theme='dark'] body .swipe-review-quote,
+html[data-theme='dark'] body .qa-answer,
+html[data-theme='dark'] body .qa-q-badge,
+html[data-theme='dark'] body .qa-a-badge,
+html[data-theme='dark'] body .autocomplete-header,
+html[data-theme='dark'] body .searchable-dropdown-search,
+html[data-theme='dark'] body .searchable-dropdown-chip,
+html[data-theme='dark'] body .admin-stats span,
+html[data-theme='dark'] body .error-boundary-details summary {
+    background: var(--surface-2);
+    color: var(--ink-soft);
+}
+html[data-theme='dark'] body .teacher-card { color: var(--ink); }
+@media (max-width: 768px) {
+    html[data-theme='dark'] body .sidebar .teacher-card { background: transparent; }
+    html[data-theme='dark'] body .sidebar .teacher-card:hover { background: var(--navy-tint); }
+}
+
+/* ---- dark forms / inputs / dropdowns ---- */
+html[data-theme='dark'] body input:not([type='checkbox']):not([type='radio']):not([type='range']),
+html[data-theme='dark'] body textarea,
+html[data-theme='dark'] body select,
+html[data-theme='dark'] body .search-input,
+html[data-theme='dark'] body .filter-select,
+html[data-theme='dark'] body .searchable-dropdown-display,
+html[data-theme='dark'] body .searchable-dropdown-input,
+html[data-theme='dark'] body .searchable-dropdown-custom-input,
+html[data-theme='dark'] body .course-field-link,
+html[data-theme='dark'] body .chat-input {
+    background: var(--surface-2);
+    color: var(--ink);
+    border-color: var(--line-strong);
+}
+html[data-theme='dark'] body input::placeholder,
+html[data-theme='dark'] body textarea::placeholder { color: var(--muted); }
+html[data-theme='dark'] body .searchable-dropdown-item:hover,
+html[data-theme='dark'] body .searchable-dropdown-item.selected,
+html[data-theme='dark'] body .autocomplete-item-active,
+html[data-theme='dark'] body .qa-reply-btn:hover,
+html[data-theme='dark'] body .course-picker-back:hover { background: var(--navy-tint); color: var(--ink); }
+html[data-theme='dark'] body .btn-cancel,
+html[data-theme='dark'] body .back-button,
+html[data-theme='dark'] body .review-topic-chip,
+html[data-theme='dark'] body .compare-toggle-btn,
+html[data-theme='dark'] body .autocomplete-compare-btn,
+html[data-theme='dark'] body .swipe-nav-btn,
+html[data-theme='dark'] body .share-prompt-copy,
+html[data-theme='dark'] body .review-load-more,
+html[data-theme='dark'] body .teacher-detail .review-load-more,
+html[data-theme='dark'] body .teacher-detail .review-helpful,
+html[data-theme='dark'] body .teacher-detail .course-chip,
+html[data-theme='dark'] body .department-link-chip:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+    border-color: var(--line-strong);
+}
+html[data-theme='dark'] body .review-topic-chip.is-covered,
+html[data-theme='dark'] body .section-pill {
+    background: var(--navy-tint);
+    color: var(--gold-deep);
+    border-color: var(--line-strong);
+}
+html[data-theme='dark'] body .btn-write-review.qa-ask-btn {
+    background: var(--surface-2);
+    color: var(--gold-deep);
+    border: 1px solid var(--line-strong);
+}
+
+/* ---- dark detail: AI summary, reviews, related, needs-review ---- */
+html[data-theme='dark'] body .teacher-detail .ai-summary {
+    background: var(--surface);
+    border-color: var(--line-strong);
+    color: var(--ink-soft);
+}
+html[data-theme='dark'] body .teacher-detail .ai-summary-chip {
+    background: var(--surface-2);
+    color: var(--muted);
+    border-color: var(--line);
+}
+html[data-theme='dark'] body .ai-summary-count { background: rgba(255, 255, 255, 0.12); }
+html[data-theme='dark'] body .teacher-detail .reviews-empty,
+html[data-theme='dark'] body .related-teachers .related-teacher-card,
+html[data-theme='dark'] body .needs-review-card {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--line);
+}
+html[data-theme='dark'] body .needs-review-card:hover { border-color: var(--gold); box-shadow: none; }
+html[data-theme='dark'] body .needs-review-avatar {
+    background: var(--navy-tint);
+    color: var(--gold-deep);
+}
+html[data-theme='dark'] body .share-prompt {
+    background: var(--success-bg);
+    border-color: #1f4a32;
+}
+html[data-theme='dark'] body .share-prompt-message { color: var(--success); }
+html[data-theme='dark'] body .retry-btn {
+    background: var(--danger-bg);
+    color: #fca5a5;
+    border-color: #5b2326;
+}
+
+/* ---- dark compare bar / table ---- */
+html[data-theme='dark'] body .compare-bar {
+    background: #1c2539;
+    border: 1px solid var(--line-strong);
+}
+html[data-theme='dark'] body .compare-table-remove,
+html[data-theme='dark'] body .compare-selected-remove,
+html[data-theme='dark'] body .swipe-card-remove {
+    background: var(--surface-2);
+    color: var(--ink-soft);
+}
+html[data-theme='dark'] body .compare-view-btn:hover { background: var(--navy-tint); }
+
+/* ---- dark chat (ChatWidget.css reads the tokens; pin its hardcodes) ---- */
+html[data-theme='dark'] body .chat-panel { background: var(--paper); color: var(--ink); }
+html[data-theme='dark'] body .chat-bubble { background: var(--surface); color: var(--ink); }
+html[data-theme='dark'] body .chat-bubble strong { color: var(--ink); }
+html[data-theme='dark'] body .chat-bubble-error {
+    background: var(--danger-bg);
+    border-color: #5b2326;
+    color: #fca5a5;
+}
+html[data-theme='dark'] body .chat-teacher-chip,
+html[data-theme='dark'] body .chat-suggestion {
+    background: var(--surface-2);
+    color: var(--gold-deep);
+}
+html[data-theme='dark'] body .chat-teacher-chip:hover,
+html[data-theme='dark'] body .chat-suggestion:hover { background: var(--navy-tint); color: var(--ink); }
+html[data-theme='dark'] body .chat-input-row,
+html[data-theme='dark'] body .chat-suggestions { background: var(--surface); }
+
+/* ---- dark stars: gold stays gold, empty stars dim ---- */
+html[data-theme='dark'] body .star-rating-row { color: #46536e; }
+html[data-theme='dark'] body .star-rating-row-filled,
+html[data-theme='dark'] body .star-input-btn-active { color: #f0b95a; }
+html[data-theme='dark'] body .star-input-btn { color: #46536e; }
+html[data-theme='dark'] body .teacher-rating-line,
+html[data-theme='dark'] body .review-rating-text,
+html[data-theme='dark'] body .star-input-word { color: #f0b95a; }
+html[data-theme='dark'] body .profile-rating-pill {
+    background: #2b2110;
+    border-color: #57431a;
+    color: #fbbf24;
+}
+
+/* ---- dark pull-to-refresh chip + misc ---- */
+html[data-theme='dark'] body .ptr-spinner-wrapper,
+html[data-theme='dark'] body .ptr-pull-indicator,
+html[data-theme='dark'] body .ptr-success-icon {
+    background: var(--surface);
+    border-color: var(--line);
+    color: var(--ink-soft);
+}
+html[data-theme='dark'] body .legal-container a,
+html[data-theme='dark'] body .modal-content a,
+html[data-theme='dark'] body .review-card a,
+html[data-theme='dark'] body .qa-answer a { color: var(--gold-deep); }
+html[data-theme='dark'] body .teacher-detail .review-sort select,
+html[data-theme='dark'] body .teacher-detail .course-chip,
+html[data-theme='dark'] body .review-course {
+    background: var(--surface-2);
+    color: var(--ink);
+    border-color: var(--line-strong);
+}
+html[data-theme='dark'] body .teacher-detail .course-chip.active {
+    background: #2c4a94;
+    color: #ffffff;
+    border-color: #2c4a94;
 }
