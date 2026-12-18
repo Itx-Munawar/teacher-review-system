@@ -70,3 +70,23 @@
 .aa-feedback p { margin: 8px 0 0; font-size: 0.88rem; color: #334155; white-space: pre-wrap; overflow-wrap: anywhere; }
 .aa-feedback-comment { background: #fef3f2; border-radius: 8px; padding: 6px 10px; color: #7a271a !important; }
 .aa-link-btn { border: 0; background: none; color: #244082; font-weight: 600; cursor: pointer; padding: 0 0 0 6px; font-size: 0.82rem; }
+
+/* Dark mode: cards/bars/feedback were hardcoded white + slate text. */
+html[data-theme='dark'] .aa-muted { color: var(--muted); }
+html[data-theme='dark'] .aa-error { color: #f87171; }
+html[data-theme='dark'] .aa-range { border-color: var(--line); }
+html[data-theme='dark'] .aa-range button { background: var(--surface-2); color: var(--ink-soft); border-right-color: var(--line); }
+html[data-theme='dark'] .aa-range button.aa-range-on { background: #2c4a94; color: #fff; }
+html[data-theme='dark'] .aa-stat { border-color: var(--line); background: var(--surface-2); color: var(--muted); }
+html[data-theme='dark'] .aa-stat-num { color: var(--ink); }
+html[data-theme='dark'] .aa-card { border-color: var(--line); background: var(--surface-2); color: var(--ink-soft); }
+html[data-theme='dark'] .aa-card h4, html[data-theme='dark'] .aa-feedback-header h4 { color: var(--ink); }
+html[data-theme='dark'] .aa-bars li { color: var(--ink-soft); }
+html[data-theme='dark'] .aa-bar-track { background: var(--navy-tint); }
+html[data-theme='dark'] .aa-bar-fill, html[data-theme='dark'] .aa-chart-bar { background: var(--gold); }
+html[data-theme='dark'] .aa-bar-count { color: var(--ink); }
+html[data-theme='dark'] .aa-ranked li::marker { color: var(--muted); }
+html[data-theme='dark'] .aa-ranked a, html[data-theme='dark'] .aa-feedback-teachers a, html[data-theme='dark'] .aa-link-btn { color: var(--gold-deep); }
+html[data-theme='dark'] .aa-feedback { border-color: var(--line); background: var(--surface-2); }
+html[data-theme='dark'] .aa-feedback p { color: var(--ink-soft); }
+html[data-theme='dark'] .aa-feedback-comment { background: var(--danger-bg); color: #fca5a5 !important; }

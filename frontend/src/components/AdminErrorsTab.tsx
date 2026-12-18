@@ -65,7 +65,7 @@ const AdminErrorsTab: React.FC<AdminErrorsTabProps> = ({ showToast, onChanged })
     return (
         <div className="admin-section">
             <h3>Errors{status === 'open' && total > 0 ? ` (${total})` : ''}</h3>
-            <p style={{ color: '#64748b', fontSize: '0.85rem', margin: '0 0 12px' }}>
+            <p style={{ color: 'var(--muted)', fontSize: '0.85rem', margin: '0 0 12px' }}>
                 Website aur server par jo errors aate hain woh yahan jama hote hain (ek jaisa error ek hi line mein, ginti ke saath).
                 Naya error aaye to admin email par alert jata hai, ghante mein zyada se zyada ek email.
                 Resolve kiya hua error dobara aaye to wapas yahan khul jata hai.
@@ -104,7 +104,7 @@ const AdminErrorsTab: React.FC<AdminErrorsTabProps> = ({ showToast, onChanged })
                 {loading && errors.length === 0 ? (
                     <div className="spinner" style={{ margin: '20px auto' }} />
                 ) : errors.length === 0 ? (
-                    <p style={{ textAlign: 'center', padding: '20px', color: '#999' }}>
+                    <p style={{ textAlign: 'center', padding: '20px', color: 'var(--muted)' }}>
                         {status === 'open' ? 'Koi open error nahi. 🎉' : 'Koi resolved error nahi.'}
                     </p>
                 ) : (
@@ -114,12 +114,12 @@ const AdminErrorsTab: React.FC<AdminErrorsTabProps> = ({ showToast, onChanged })
                                 <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                                     <span
                                         className="admin-pending-badge"
-                                        style={e.source === 'frontend' ? { background: '#e0e7ff', color: '#3730a3', borderColor: '#c7d2fe' } : undefined}
+                                        style={e.source === 'frontend' ? { background: 'var(--navy-tint)', color: 'var(--gold-deep)', borderColor: 'var(--line-strong)' } : undefined}
                                     >
                                         {e.source === 'frontend' ? 'Browser' : 'Server'}
                                     </span>
                                     <strong style={{ fontSize: '0.9rem' }}>× {e.occurrences}</strong>
-                                    <small style={{ color: '#64748b' }}>
+                                    <small style={{ color: 'var(--muted)' }}>
                                         Aakhri dafa {timeAgo(e.last_seen)} · pehli dafa {new Date(e.first_seen).toLocaleString()}
                                     </small>
                                 </div>
@@ -127,17 +127,17 @@ const AdminErrorsTab: React.FC<AdminErrorsTabProps> = ({ showToast, onChanged })
                                     {e.message}
                                 </p>
                                 {(e.method || e.path) && (
-                                    <small style={{ color: '#64748b', wordBreak: 'break-all' }}>
+                                    <small style={{ color: 'var(--muted)', wordBreak: 'break-all' }}>
                                         {e.method ? `${e.method} ` : ''}{e.path}
                                     </small>
                                 )}
                                 {e.stack && (
                                     <details style={{ marginTop: '6px' }}>
-                                        <summary style={{ cursor: 'pointer', fontSize: '0.78rem', color: '#64748b' }}>Stack trace</summary>
-                                        <pre style={{ margin: '6px 0 0', padding: '8px', maxHeight: '240px', overflow: 'auto', background: '#f8f5ee', borderRadius: '8px', fontSize: '0.72rem', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                                        <summary style={{ cursor: 'pointer', fontSize: '0.78rem', color: 'var(--muted)' }}>Stack trace</summary>
+                                        <pre style={{ margin: '6px 0 0', padding: '8px', maxHeight: '240px', overflow: 'auto', background: 'var(--surface-2)', color: 'var(--ink-soft)', borderRadius: '8px', fontSize: '0.72rem', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
                                             {e.stack}
                                         </pre>
-                                        {e.user_agent && <small style={{ color: '#94a3b8', wordBreak: 'break-all' }}>{e.user_agent}</small>}
+                                        {e.user_agent && <small style={{ color: 'var(--muted)', wordBreak: 'break-all' }}>{e.user_agent}</small>}
                                     </details>
                                 )}
                             </div>

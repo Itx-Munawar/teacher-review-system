@@ -18,13 +18,13 @@ const cardStyle: React.CSSProperties = {
     flex: '1 1 140px',
     padding: '12px 14px',
     borderRadius: '14px',
-    border: '1px solid rgba(94, 58, 114, 0.18)',
-    background: 'rgba(255, 253, 248, 0.9)',
+    border: '1px solid var(--line)',
+    background: 'var(--surface-2)',
 };
 
 const tableStyle: React.CSSProperties = { width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' };
-const thStyle: React.CSSProperties = { textAlign: 'left', padding: '6px 8px', borderBottom: '1px solid #e6dcc9', color: '#64748b', fontWeight: 600, whiteSpace: 'nowrap' };
-const tdStyle: React.CSSProperties = { padding: '6px 8px', borderBottom: '1px solid #f1ebdf', verticalAlign: 'top' };
+const thStyle: React.CSSProperties = { textAlign: 'left', padding: '6px 8px', borderBottom: '1px solid var(--line)', color: 'var(--muted)', fontWeight: 600, whiteSpace: 'nowrap' };
+const tdStyle: React.CSSProperties = { padding: '6px 8px', borderBottom: '1px solid var(--line)', verticalAlign: 'top' };
 const numStyle: React.CSSProperties = { ...tdStyle, textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 
 /** Small dependency-free SVG bar chart. */
@@ -45,8 +45,8 @@ const BarChart: React.FC<{ data: { day: string; value: number }[]; label: string
                 const y = pad.top + innerH - (t / max) * innerH;
                 return (
                     <g key={t}>
-                        <line x1={pad.left} x2={w - pad.right} y1={y} y2={y} stroke="#eee5d6" strokeWidth="1" />
-                        <text x={pad.left - 6} y={y + 4} fontSize="10" textAnchor="end" fill="#94a3b8">{t}</text>
+                        <line x1={pad.left} x2={w - pad.right} y1={y} y2={y} style={{ stroke: 'var(--line)' }} strokeWidth="1" />
+                        <text x={pad.left - 6} y={y + 4} fontSize="10" textAnchor="end" style={{ fill: 'var(--muted)' }}>{t}</text>
                     </g>
                 );
             })}
@@ -55,11 +55,11 @@ const BarChart: React.FC<{ data: { day: string; value: number }[]; label: string
                 const x = pad.left + i * slot + (slot - barW) / 2;
                 return (
                     <g key={d.day}>
-                        <rect x={x} y={pad.top + innerH - bh} width={barW} height={Math.max(bh, d.value > 0 ? 1 : 0)} rx="2" fill="#825c24">
+                        <rect x={x} y={pad.top + innerH - bh} width={barW} height={Math.max(bh, d.value > 0 ? 1 : 0)} rx="2" style={{ fill: 'var(--gold)' }}>
                             <title>{`${d.day}: ${d.value}`}</title>
                         </rect>
                         {i % labelEvery === 0 && (
-                            <text x={x + barW / 2} y={h - 6} fontSize="10" textAnchor="middle" fill="#94a3b8">
+                            <text x={x + barW / 2} y={h - 6} fontSize="10" textAnchor="middle" style={{ fill: 'var(--muted)' }}>
                                 {d.day.slice(5)}
                             </text>
                         )}
@@ -120,14 +120,14 @@ const AdminAnalyticsTab: React.FC = () => {
                     ))}
                 </div>
             </div>
-            <p style={{ color: '#64748b', fontSize: '0.82rem', margin: '0 0 14px' }}>
+            <p style={{ color: 'var(--muted)', fontSize: '0.82rem', margin: '0 0 14px' }}>
                 Sirf gintiyan save hoti hain (koi IP ya student ki pehchan nahi). Bots gine nahi jaate. Din Pakistan time ke hisaab se.
             </p>
 
             {error && <p className="error-message">{error}</p>}
             {loading && !data && <div className="spinner" style={{ margin: '30px auto' }} />}
             {data && !data.available && (
-                <p style={{ color: '#64748b' }}>Analytics tables abhi tayyar nahi hain (server restart ke baad aa jayengi).</p>
+                <p style={{ color: 'var(--muted)' }}>Analytics tables abhi tayyar nahi hain (server restart ke baad aa jayengi).</p>
             )}
 
             {data?.available && totals && (
@@ -142,8 +142,8 @@ const AdminAnalyticsTab: React.FC = () => {
                             ['Questions', totals.questions_asked],
                         ] as [string, number][]).map(([label, value]) => (
                             <div key={label} style={cardStyle}>
-                                <div style={{ fontSize: '1.35rem', fontWeight: 700, color: '#2a1838' }}>{fmt(value)}</div>
-                                <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{label}</div>
+                                <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--ink)' }}>{fmt(value)}</div>
+                                <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>{label}</div>
                             </div>
                         ))}
                     </div>
@@ -169,14 +169,14 @@ const AdminAnalyticsTab: React.FC = () => {
                         <section>
                             <h4 style={{ margin: '0 0 6px' }}>Sab se zyada dekhe gaye teachers</h4>
                             {(data.top_teachers || []).length === 0 ? (
-                                <p style={{ color: '#94a3b8', fontSize: '0.85rem' }}>Abhi koi data nahi.</p>
+                                <p style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>Abhi koi data nahi.</p>
                             ) : (
                                 <table style={tableStyle}>
                                     <thead><tr><th style={thStyle}>Teacher</th><th style={{ ...thStyle, textAlign: 'right' }}>Views</th><th style={{ ...thStyle, textAlign: 'right' }}>Reviews</th></tr></thead>
                                     <tbody>
                                         {(data.top_teachers || []).map((t) => (
                                             <tr key={t.id}>
-                                                <td style={tdStyle}>{t.name}<br /><small style={{ color: '#94a3b8' }}>{t.department}</small></td>
+                                                <td style={tdStyle}>{t.name}<br /><small style={{ color: 'var(--muted)' }}>{t.department}</small></td>
                                                 <td style={numStyle}>{fmt(t.views)}</td>
                                                 <td style={numStyle}>{fmt(t.reviews)}</td>
                                             </tr>
@@ -190,20 +190,20 @@ const AdminAnalyticsTab: React.FC = () => {
                             <h4 style={{ margin: '0 0 2px' }}>
                                 <Icon name="alert-triangle" size={14} /> Reviews ki zaroorat
                             </h4>
-                            <p style={{ color: '#64748b', fontSize: '0.78rem', margin: '0 0 6px' }}>
+                            <p style={{ color: 'var(--muted)', fontSize: '0.78rem', margin: '0 0 6px' }}>
                                 Log dekh rahe hain magar 3 se kam reviews hain. Inke liye review mangna faida dega.
                             </p>
                             {(data.needs_reviews || []).length === 0 ? (
-                                <p style={{ color: '#94a3b8', fontSize: '0.85rem' }}>Koi nahi.</p>
+                                <p style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>Koi nahi.</p>
                             ) : (
                                 <table style={tableStyle}>
                                     <thead><tr><th style={thStyle}>Teacher</th><th style={{ ...thStyle, textAlign: 'right' }}>Views</th><th style={{ ...thStyle, textAlign: 'right' }}>Reviews</th></tr></thead>
                                     <tbody>
                                         {(data.needs_reviews || []).map((t) => (
                                             <tr key={t.id}>
-                                                <td style={tdStyle}>{t.name}<br /><small style={{ color: '#94a3b8' }}>{t.department}</small></td>
+                                                <td style={tdStyle}>{t.name}<br /><small style={{ color: 'var(--muted)' }}>{t.department}</small></td>
                                                 <td style={numStyle}>{fmt(t.views)}</td>
-                                                <td style={{ ...numStyle, color: t.reviews === 0 ? '#b45309' : undefined, fontWeight: t.reviews === 0 ? 700 : undefined }}>{t.reviews}</td>
+                                                <td style={{ ...numStyle, color: t.reviews === 0 ? 'var(--warning)' : undefined, fontWeight: t.reviews === 0 ? 700 : undefined }}>{t.reviews}</td>
                                             </tr>
                                         ))}
                                     </tbody>
@@ -214,7 +214,7 @@ const AdminAnalyticsTab: React.FC = () => {
                         <section>
                             <h4 style={{ margin: '0 0 6px' }}>Top searches</h4>
                             {(data.top_searches || []).length === 0 ? (
-                                <p style={{ color: '#94a3b8', fontSize: '0.85rem' }}>Abhi koi data nahi.</p>
+                                <p style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>Abhi koi data nahi.</p>
                             ) : (
                                 <table style={tableStyle}>
                                     <thead><tr><th style={thStyle}>Search</th><th style={{ ...thStyle, textAlign: 'right' }}>Kitni dafa</th></tr></thead>
@@ -237,7 +237,7 @@ const AdminAnalyticsTab: React.FC = () => {
 
                         <section>
                             <h4 style={{ margin: '0 0 2px' }}>Departments (kam reviews wale pehle)</h4>
-                            <p style={{ color: '#64748b', fontSize: '0.78rem', margin: '0 0 6px' }}>
+                            <p style={{ color: 'var(--muted)', fontSize: '0.78rem', margin: '0 0 6px' }}>
                                 &quot;Reviewed&quot; = kitne teachers ka kam az kam ek approved review hai. 3 se kam teachers wale departments chhupaye gaye hain.
                             </p>
                             <table style={tableStyle}>
@@ -255,7 +255,7 @@ const AdminAnalyticsTab: React.FC = () => {
                                         return (
                                             <tr key={d.department || '(none)'}>
                                                 <td style={tdStyle}>{d.department || '(none)'}</td>
-                                                <td style={{ ...numStyle, color: pct < 30 ? '#b45309' : undefined, fontWeight: pct < 30 ? 700 : undefined }}>
+                                                <td style={{ ...numStyle, color: pct < 30 ? 'var(--warning)' : undefined, fontWeight: pct < 30 ? 700 : undefined }}>
                                                     {d.reviewed_teachers}/{d.teachers} ({pct}%)
                                                 </td>
                                                 <td style={numStyle}>{fmt(d.reviews)}</td>

@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from 'react';
 import ErrorBoundary from './ErrorBoundary';
 import ChunkFallback from './ChunkFallback';
 import { ToastHost } from './Toast';
+import ThemeToggle from './ThemeToggle';
 import type { AdminState } from '../hooks/useAdmin';
 import type { Teacher, Toast } from '../types';
 
@@ -116,7 +117,7 @@ const AdminScreen: React.FC<AdminScreenProps> = ({
                     <ToastHost toasts={toasts} onDismiss={dismissToast} />
                     <header className={`header${headerScrolled ? ' header-scrolled' : ''}`}>
                         <h1>Teacher Review System - Admin</h1>
-                        <button onClick={closeAdminPanel} className="back-to-site-btn">← Back to Site</button>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}><ThemeToggle /><button onClick={closeAdminPanel} className="back-to-site-btn">← Back to Site</button></span>
                     </header>
                     <div className="container">
                         <div className="loading" role="status">Checking admin session…</div>
@@ -129,7 +130,7 @@ const AdminScreen: React.FC<AdminScreenProps> = ({
                 <ToastHost toasts={toasts} onDismiss={dismissToast} />
             <header className={`header${headerScrolled ? ' header-scrolled' : ''}`}>
                     <h1>Teacher Review System - Admin</h1>
-                    <button onClick={closeAdminPanel} className="back-to-site-btn">← Back to Site</button>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}><ThemeToggle /><button onClick={closeAdminPanel} className="back-to-site-btn">← Back to Site</button></span>
                 </header>
                 <div className="container">
                     <ErrorBoundary>
@@ -156,7 +157,7 @@ const AdminScreen: React.FC<AdminScreenProps> = ({
             <ToastHost toasts={toasts} onDismiss={dismissToast} />
             <header className="header">
                 <h1>Teacher Review System - Admin Panel</h1>
-                <button onClick={closeAdminPanel} className="back-to-site-btn">← Back to Site</button>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}><ThemeToggle /><button onClick={closeAdminPanel} className="back-to-site-btn">← Back to Site</button></span>
             </header>
             <div className="container">
                 <ErrorBoundary>

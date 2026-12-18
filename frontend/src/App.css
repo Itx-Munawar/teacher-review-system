@@ -1043,7 +1043,7 @@ body {
 }
 
 .admin-mini-approve {
-    background: #34d399;
+    background: #047857;
     color: #fff;
     box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
 }
@@ -1055,7 +1055,7 @@ body {
 
 .admin-mini-reject {
     background: #f3f4f6;
-    color: #ef4444;
+    color: #b91c1c;
     border: 1px solid #fecaca;
     box-shadow: none;
 }
@@ -12712,3 +12712,81 @@ html body .chat-teacher-chip {
     max-width: 100%;
     overflow-wrap: anywhere;
 }
+
+/* ==========================================================================
+   ADMIN DARK MODE (2026-12-18)
+   The panel shell, tabs and item cards hardcoded white/light surfaces, so
+   in dark mode the themed near-white text sat on white (heading 1.02:1,
+   item names 1.13:1, inactive tabs 1.84:1 — measured). Theme every admin
+   surface; light mode untouched.
+   ========================================================================== */
+html[data-theme='dark'] body .admin-panel {
+    background: var(--paper-soft);
+    border-color: var(--line);
+    color: var(--ink);
+    box-shadow: none;
+}
+html[data-theme='dark'] body .admin-tabs { background: var(--surface-2); border-color: var(--line); }
+html[data-theme='dark'] body .admin-tab { color: var(--muted); }
+html[data-theme='dark'] body .admin-tab:hover { background: var(--navy-tint); color: var(--ink); }
+html[data-theme='dark'] body .admin-tab-active,
+html[data-theme='dark'] body .admin-tab-active:hover { background: #2c4a94; color: #ffffff; }
+html[data-theme='dark'] body .admin-item {
+    background: var(--surface-2);
+    border-color: var(--line);
+    color: var(--ink);
+    box-shadow: none;
+}
+html[data-theme='dark'] body .admin-item:hover { border-color: var(--line-strong); }
+html[data-theme='dark'] body .review-info p { color: var(--ink-soft); }
+html[data-theme='dark'] body .admin-photo-btn {
+    background: var(--navy-tint);
+    color: var(--gold-deep);
+    border-color: var(--line-strong);
+}
+html[data-theme='dark'] body .admin-photo-btn:hover:not(:disabled) { background: #26355a; border-color: var(--gold); }
+html[data-theme='dark'] body .admin-photo-warning {
+    background: var(--warning-bg);
+    border-color: #57431a;
+    color: var(--warning);
+}
+html[data-theme='dark'] body .admin-photo-actions .admin-photo-cancel { background: var(--surface-2); color: var(--ink-soft); }
+html[data-theme='dark'] body .admin-photo-done {
+    background: var(--success-bg);
+    border-color: #1f4a32;
+    color: var(--success);
+}
+html[data-theme='dark'] body .add-teacher-form input { background: var(--surface-2); color: var(--ink); border-color: var(--line-strong); }
+html[data-theme='dark'] body .add-teacher-form button { background: #047857; }
+html[data-theme='dark'] body .admin-mini-reject { background: var(--danger-bg); color: #fca5a5; border-color: #5b2326; }
+html[data-theme='dark'] body .admin-mini-reject:hover:not(:disabled) { background: #3d1a1d; }
+html[data-theme='dark'] body .admin-mini-btn-info { background: var(--navy-tint); color: var(--gold-deep); border-color: var(--line-strong); }
+html[data-theme='dark'] body .admin-mini-btn-info:hover:not(:disabled) { background: #26355a; }
+html[data-theme='dark'] body .admin-teacher-detail { background: var(--surface); border-color: var(--line); }
+html[data-theme='dark'] body .admin-detail-title strong,
+html[data-theme='dark'] body .admin-stat-num,
+html[data-theme='dark'] body .admin-detail-review-head strong { color: var(--ink); }
+html[data-theme='dark'] body .admin-detail-title span,
+html[data-theme='dark'] body .admin-stat-label,
+html[data-theme='dark'] body .admin-detail-review-date,
+html[data-theme='dark'] body .admin-detail-empty { color: var(--muted); }
+html[data-theme='dark'] body .admin-stat-pill { background: var(--surface-2); border-color: var(--line); }
+html[data-theme='dark'] body .admin-stat-approved .admin-stat-num { color: var(--success); }
+html[data-theme='dark'] body .admin-stat-pending .admin-stat-num { color: var(--warning); }
+html[data-theme='dark'] body .admin-stat-questions .admin-stat-num { color: var(--gold-deep); }
+html[data-theme='dark'] body .admin-detail-reviews h4 { color: var(--ink-soft); }
+html[data-theme='dark'] body .admin-detail-review { background: var(--surface-2); border-color: var(--line); }
+html[data-theme='dark'] body .admin-detail-review-pending { background: var(--warning-bg); border-color: #57431a; }
+html[data-theme='dark'] body .admin-detail-review p,
+html[data-theme='dark'] body .admin-reply-parent { color: var(--ink-soft); }
+html[data-theme='dark'] body .admin-reply-parent { border-left-color: var(--line-strong); }
+html[data-theme='dark'] body .admin-detail-review-courses { background: var(--navy-tint); color: var(--gold-deep); }
+html[data-theme='dark'] body .admin-flag-sensitive { color: #fca5a5; background: var(--danger-bg); border-color: #5b2326; }
+html[data-theme='dark'] body .admin-flag-bias { color: #fdba74; background: #2d1c10; }
+html[data-theme='dark'] body .admin-flag-profanity { color: var(--gold-deep); background: var(--navy-tint); }
+html[data-theme='dark'] body .admin-flag-contact-info { color: #fdba74; background: #2d1c10; border-color: #57431a; }
+html[data-theme='dark'] body .admin-section .search-input { background: var(--surface-2); color: var(--ink); }
+html[data-theme='dark'] body .review-info small { color: var(--muted); }
+/* Bulk-select checkbox sat flush against review text. */
+html body .admin-item { gap: 10px; }
+html body .admin-item > input[type='checkbox'] { flex: 0 0 auto; accent-color: var(--gold); }

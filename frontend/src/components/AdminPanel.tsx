@@ -662,7 +662,7 @@ const AdminPanel = memo(({
                     <button
                         onClick={() => handleUpdateReview(reviewId, true)}
                         className="btn-submit"
-                        style={{ padding: '4px 12px', background: '#10b981', borderColor: '#10b981' }}
+                        style={{ padding: '4px 12px', background: '#047857', borderColor: '#047857' }}
                         disabled={adminMutationLoading}
                     >
                         Save &amp; Approve
@@ -708,7 +708,7 @@ const AdminPanel = memo(({
                             borderRadius: '50px',
                             fontWeight: pendingReviewsCount > 0 ? 700 : 600,
                             fontSize: '0.85rem',
-                            color: pendingReviewsCount > 0 ? '#b45309' : '#2a1838',
+                            color: pendingReviewsCount > 0 ? 'var(--warning)' : 'var(--ink)',
                             fontFamily: 'inherit',
                             cursor: 'pointer',
                             display: 'inline-flex',
@@ -731,7 +731,7 @@ const AdminPanel = memo(({
                             borderRadius: '50px',
                             fontWeight: pendingRepliesCount > 0 ? 700 : 600,
                             fontSize: '0.85rem',
-                            color: pendingRepliesCount > 0 ? '#92400e' : '#2a1838',
+                            color: pendingRepliesCount > 0 ? 'var(--warning)' : 'var(--ink)',
                             fontFamily: 'inherit',
                             cursor: 'pointer',
                             display: 'inline-flex',
@@ -903,7 +903,7 @@ const AdminPanel = memo(({
                 </div>
 
                 <div className="teacher-sort-bar" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', margin: '0 0 0.75rem' }}>
-                    <label htmlFor="teacher-sort" style={{ fontSize: '0.85rem', fontWeight: 600, color: '#555' }}>Sort by</label>
+                    <label htmlFor="teacher-sort" style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--ink-soft)' }}>Sort by</label>
                     <select
                         id="teacher-sort"
                         value={teacherSortKey}
@@ -913,7 +913,7 @@ const AdminPanel = memo(({
                             // Sensible starting direction per field.
                             setTeacherSortDir(key === 'reviews' || key === 'newest' ? 'desc' : 'asc');
                         }}
-                        style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '0.85rem', background: '#fff', color: '#333' }}
+                        style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--line-strong)', fontSize: '0.85rem', background: 'var(--surface-2)', color: 'var(--ink)' }}
                     >
                         <option value="name">Name</option>
                         <option value="department">Department</option>
@@ -929,7 +929,7 @@ const AdminPanel = memo(({
                     >
                         {sortDirLabel}
                     </button>
-                    {sortLoading && <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#7a5320' }}>Updating...</span>}
+                    {sortLoading && <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--warning)' }}>Updating...</span>}
                 </div>
 
                 <div className="admin-list">
@@ -939,7 +939,7 @@ const AdminPanel = memo(({
                             sortLoading ? (
                                 <div className="loading">Loading teachers...</div>
                             ) : (
-                                <p style={{ textAlign: 'center', padding: '20px', color: '#999' }}>
+                                <p style={{ textAlign: 'center', padding: '20px', color: 'var(--muted)' }}>
                                     {searchTerm ? 'No teachers found' : 'No teachers added yet'}
                                 </p>
                             )
@@ -1133,9 +1133,9 @@ const AdminPanel = memo(({
                 {showDeleted ? (
                     <div className="admin-list">
                         {deletedLoading ? (
-                            <p style={{ textAlign: 'center', padding: '20px', color: '#999' }}>Loading deleted reviews...</p>
+                            <p style={{ textAlign: 'center', padding: '20px', color: 'var(--muted)' }}>Loading deleted reviews...</p>
                         ) : deletedReviews.length === 0 ? (
-                            <p style={{ textAlign: 'center', padding: '20px', color: '#999' }}>No deleted reviews.</p>
+                            <p style={{ textAlign: 'center', padding: '20px', color: 'var(--muted)' }}>No deleted reviews.</p>
                         ) : (
                             deletedReviews.map((review: AdminReview) => (
                                 <div key={review.id} className="admin-item">
@@ -1164,7 +1164,7 @@ const AdminPanel = memo(({
                             ))
                         )}
                         {deletedTotal > deletedReviews.length && (
-                            <p style={{ textAlign: 'center', padding: '12px', color: '#999' }}>
+                            <p style={{ textAlign: 'center', padding: '12px', color: 'var(--muted)' }}>
                                 Showing the {deletedReviews.length} most recently deleted of {deletedTotal}.
                             </p>
                         )}
@@ -1172,7 +1172,7 @@ const AdminPanel = memo(({
                 ) : (
                 <>
                 {selectedPendingIds.length > 0 && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', margin: '0 0 12px', padding: '8px 12px', background: '#f4ecdd', borderRadius: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', margin: '0 0 12px', padding: '8px 12px', background: 'var(--warning-bg)', borderRadius: '8px' }}>
                         <strong>{selectedPendingIds.length} selected</strong>
                         <button onClick={() => runBulkDecision('approve')} className="admin-mini-btn admin-mini-approve" disabled={adminMutationLoading}>Approve selected</button>
                         <button onClick={() => runBulkDecision('reject')} className="admin-mini-btn admin-mini-reject" disabled={adminMutationLoading}>Reject selected</button>
@@ -1181,9 +1181,9 @@ const AdminPanel = memo(({
                 )}
                 <div className="admin-list">
                     {totalReviews === 0 ? (
-                        <p style={{ textAlign: 'center', padding: '20px', color: '#999' }}>No reviews yet.</p>
+                        <p style={{ textAlign: 'center', padding: '20px', color: 'var(--muted)' }}>No reviews yet.</p>
                     ) : reviewsPendingOnly && reviewsForModeration.length === 0 ? (
-                        <p style={{ textAlign: 'center', padding: '20px', color: '#999' }}>No pending reviews - all caught up!</p>
+                        <p style={{ textAlign: 'center', padding: '20px', color: 'var(--muted)' }}>No pending reviews - all caught up!</p>
                     ) : (
                         reviewsForModeration.map((review: AdminReview) => {
                             const isReviewEditing = editingReviewId === review.id;
@@ -1217,7 +1217,7 @@ const AdminPanel = memo(({
                                         {extractCourses(review).length > 0 && (
                                             <div style={{ marginTop: '4px', display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
                                                 {extractCourses(review).map((c: string, i: number) => (
-                                                    <span key={i} style={{ fontSize: '0.75rem', background: '#f1e8d9', color: '#7a5320', padding: '2px 8px', borderRadius: '12px', fontWeight: 600 }}>{c}</span>
+                                                    <span key={i} style={{ fontSize: '0.75rem', background: 'var(--warning-bg)', color: 'var(--warning)', padding: '2px 8px', borderRadius: '12px', fontWeight: 600 }}>{c}</span>
                                                 ))}
                                             </div>
                                         )}
@@ -1257,7 +1257,7 @@ const AdminPanel = memo(({
                 <h3>All Questions ({adminQuestions.length})</h3>
                 <div className="admin-list">
                     {adminQuestions.length === 0 ? (
-                        <p style={{ textAlign: 'center', padding: '20px', color: '#999' }}>No questions yet.</p>
+                        <p style={{ textAlign: 'center', padding: '20px', color: 'var(--muted)' }}>No questions yet.</p>
                     ) : (
                         adminQuestions.map((question: AdminQuestion) => {
                             const questionPending = Number(question.is_approved) === 0;
@@ -1274,10 +1274,10 @@ const AdminPanel = memo(({
                                         <Icon name="message-circle" size={12} /> {question.answer_count} answer{question.answer_count !== 1 ? 's' : ''} | <Icon name="calendar" size={12} /> {new Date(question.created_at).toLocaleDateString()}
                                     </small>
                                     {(question.answers || []).length > 0 && (
-                                        <div style={{ marginTop: '8px', paddingLeft: '12px', borderLeft: '2px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                        <div style={{ marginTop: '8px', paddingLeft: '12px', borderLeft: '2px solid var(--line)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                                             {(question.answers || []).map((ans) => (
                                                 <div key={ans.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                                                    <span style={{ flex: 1, fontSize: '0.85rem', color: '#334155' }}>"{ans.answer}"{renderFlagBadge(ans.moderation_flag)}</span>
+                                                    <span style={{ flex: 1, fontSize: '0.85rem', color: 'var(--ink-soft)' }}>"{ans.answer}"{renderFlagBadge(ans.moderation_flag)}</span>
                                                     {Number(ans.is_approved) === 0 && (
                                                         <>
                                                             <span className="admin-pending-badge">Pending</span>
@@ -1330,12 +1330,12 @@ const AdminPanel = memo(({
             {activeTab === 'courses' && (
             <div className="admin-section">
                 <h3>Custom Courses ({visibleCourses.length})</h3>
-                <p style={{ color: '#64748b', fontSize: '0.85rem', margin: '0 0 12px' }}>
+                <p style={{ color: 'var(--muted)', fontSize: '0.85rem', margin: '0 0 12px' }}>
                     Courses added by students. Approved courses appear in the review form dropdown for everyone. Rejected courses are removed from this list.
                 </p>
                 <div className="admin-list">
                     {visibleCourses.length === 0 ? (
-                        <p style={{ textAlign: 'center', padding: '20px', color: '#999' }}>No custom courses suggested yet.</p>
+                        <p style={{ textAlign: 'center', padding: '20px', color: 'var(--muted)' }}>No custom courses suggested yet.</p>
                     ) : (
                         visibleCourses.map((course: CustomCourse) => (
                             <div key={course.id} className="admin-item">
@@ -1349,7 +1349,7 @@ const AdminPanel = memo(({
                                                 padding: '2px 8px',
                                                 borderRadius: '10px',
                                                 color: '#fff',
-                                                background: course.status === 'pending' ? '#f59e0b' : course.status === 'approved' ? '#10b981' : '#ef4444'
+                                                background: course.status === 'pending' ? '#92400e' : course.status === 'approved' ? '#047857' : '#b91c1c'
                                             }}
                                         >
                                             {course.status.toUpperCase()}
@@ -1388,7 +1388,7 @@ const AdminPanel = memo(({
             {activeTab === 'replies' && (
             <div className="admin-section">
                 <h3>Review Replies ({replies.length}{adminRepliesTotalPages > adminRepliesPage ? '+' : ''})</h3>
-                <p style={{ color: '#64748b', fontSize: '0.85rem', margin: '0 0 12px' }}>
+                <p style={{ color: 'var(--muted)', fontSize: '0.85rem', margin: '0 0 12px' }}>
                     Students can reply under a published review. A reply stays hidden until you approve it.
                 </p>
                 <div style={{ display: 'flex', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
@@ -1438,7 +1438,7 @@ const AdminPanel = memo(({
                 )}
                 <div className="admin-list">
                     {replies.length === 0 ? (
-                        <p style={{ textAlign: 'center', padding: '20px', color: '#999' }}>No {repliesStatus} replies.</p>
+                        <p style={{ textAlign: 'center', padding: '20px', color: 'var(--muted)' }}>No {repliesStatus} replies.</p>
                     ) : (
                         replies.map((reply) => (
                             <div key={reply.id} className="admin-item" style={{ alignItems: 'flex-start' }}>
@@ -1497,14 +1497,14 @@ const AdminPanel = memo(({
                                                     <button
                                                         onClick={() => saveReply(reply.id, true)}
                                                         className="btn-submit"
-                                                        style={{ padding: '4px 12px', background: '#10b981', borderColor: '#10b981' }}
+                                                        style={{ padding: '4px 12px', background: '#047857', borderColor: '#047857' }}
                                                         disabled={adminMutationLoading || !editReplyText.trim()}
                                                     >
                                                         Save &amp; Approve
                                                     </button>
                                                 )}
                                                 <button onClick={cancelEditReply} className="btn-cancel" style={{ padding: '4px 12px' }}>Cancel</button>
-                                                <small style={{ color: '#64748b', marginLeft: 'auto' }}>{editReplyText.length}/500</small>
+                                                <small style={{ color: 'var(--muted)', marginLeft: 'auto' }}>{editReplyText.length}/500</small>
                                             </div>
                                         </div>
                                     ) : (
@@ -1512,7 +1512,7 @@ const AdminPanel = memo(({
                                             <p style={{ margin: '6px 0 4px' }}>
                                                 <Icon name="message-circle" size={13} /> {reply.reply}
                                             </p>
-                                            <small style={{ color: '#64748b' }}>
+                                            <small style={{ color: 'var(--muted)' }}>
                                                 <Icon name="user" size={12} /> {reply.user_name || 'Anonymous'} | <Icon name="calendar" size={12} /> {new Date(reply.created_at).toLocaleDateString()}
                                             </small>
                                         </>
@@ -1558,20 +1558,20 @@ const AdminPanel = memo(({
             {activeTab === 'audit' && (
             <div className="admin-section">
                 <h3>Content Gaps (Missing Teachers)</h3>
-                <p style={{ color: '#64748b', fontSize: '0.85rem', margin: '0 0 12px' }}>
+                <p style={{ color: 'var(--muted)', fontSize: '0.85rem', margin: '0 0 12px' }}>
                     Queries typed by students that matched nobody in the directory. Use this to decide which faculty members to add next.
                 </p>
                 {gapsLoading && searchGaps.length === 0 ? (
-                    <p style={{ padding: '12px', color: '#999' }}>Loading content gaps…</p>
+                    <p style={{ padding: '12px', color: 'var(--muted)' }}>Loading content gaps…</p>
                 ) : searchGaps.length === 0 ? (
-                    <p style={{ padding: '12px', color: '#999' }}>No unmatched searches recorded yet.</p>
+                    <p style={{ padding: '12px', color: 'var(--muted)' }}>No unmatched searches recorded yet.</p>
                 ) : (
                     <div className="admin-list" style={{ marginBottom: '24px' }}>
                         {searchGaps.map((gap, idx) => (
                             <div key={`${gap.query}-${idx}`} className="admin-item" style={{ padding: '8px 12px' }}>
                                 <div className="review-info">
                                     <strong>&quot;{gap.query}&quot;</strong>
-                                    <small style={{ marginLeft: '12px', color: '#64748b' }}>
+                                    <small style={{ marginLeft: '12px', color: 'var(--muted)' }}>
                                         Searched {gap.times} time{gap.times === 1 ? '' : 's'} · last seen {new Date(gap.last_seen).toLocaleDateString()}
                                     </small>
                                 </div>
@@ -1581,12 +1581,12 @@ const AdminPanel = memo(({
                 )}
 
                 <h3 style={{ marginTop: '24px' }}>Admin Audit Log</h3>
-                <p style={{ color: '#64748b', fontSize: '0.85rem', margin: '0 0 12px' }}>
+                <p style={{ color: 'var(--muted)', fontSize: '0.85rem', margin: '0 0 12px' }}>
                     Record of admin moderation and configuration actions. IP addresses are stored as keyed hashes.
                 </p>
                 {auditActions.length > 0 && (
                     <div style={{ display: 'flex', gap: '8px', marginBottom: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '0.85rem', color: '#475569' }}>Filter action:</span>
+                        <span style={{ fontSize: '0.85rem', color: 'var(--ink-soft)' }}>Filter action:</span>
                         <select
                             className="filter-select"
                             value={auditAction}
@@ -1601,30 +1601,30 @@ const AdminPanel = memo(({
                     </div>
                 )}
                 {auditLoading && auditLogs.length === 0 ? (
-                    <p style={{ padding: '20px', textAlign: 'center', color: '#999' }}>Loading audit log…</p>
+                    <p style={{ padding: '20px', textAlign: 'center', color: 'var(--muted)' }}>Loading audit log…</p>
                 ) : auditLogs.length === 0 ? (
-                    <p style={{ padding: '20px', textAlign: 'center', color: '#999' }}>No audit log rows found.</p>
+                    <p style={{ padding: '20px', textAlign: 'center', color: 'var(--muted)' }}>No audit log rows found.</p>
                 ) : (
                     <div className="admin-list">
                         {auditLogs.map((log) => (
                             <div key={log.id} className="admin-item" style={{ alignItems: 'flex-start', padding: '10px 12px' }}>
                                 <div className="review-info">
                                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                                        <span className="admin-pending-badge" style={{ background: '#e2e8f0', color: '#334155' }}>
+                                        <span className="admin-pending-badge" style={{ background: 'var(--surface-2)', color: 'var(--ink-soft)' }}>
                                             {log.action}
                                         </span>
                                         <strong>{log.admin_username || 'System / Setup'}</strong>
-                                        <small style={{ color: '#64748b' }}>
+                                        <small style={{ color: 'var(--muted)' }}>
                                             {new Date(log.created_at).toLocaleString()}
                                         </small>
                                     </div>
                                     {log.details && (
-                                        <p style={{ margin: '6px 0 0', color: '#334155', fontSize: '0.9rem' }}>
+                                        <p style={{ margin: '6px 0 0', color: 'var(--ink-soft)', fontSize: '0.9rem' }}>
                                             {log.details}
                                         </p>
                                     )}
                                     {log.ip_address && (
-                                        <small style={{ color: '#94a3b8', fontSize: '0.75rem', fontFamily: 'monospace' }}>
+                                        <small style={{ color: 'var(--muted)', fontSize: '0.75rem', fontFamily: 'monospace' }}>
                                             IP: {log.ip_address}
                                         </small>
                                     )}
@@ -1649,19 +1649,19 @@ const AdminPanel = memo(({
             {activeTab === 'security' && (
             <div className="admin-section">
                 <h3>Two-Factor Authentication (TOTP)</h3>
-                <p style={{ color: '#64748b', fontSize: '0.85rem', margin: '0 0 12px' }}>
+                <p style={{ color: 'var(--muted)', fontSize: '0.85rem', margin: '0 0 12px' }}>
                     Use an authenticator app (Google Authenticator, Apple Authenticator, Authy, etc.) to scan the QR code or enter the secret manually. When enabled, the login form asks for a 6-digit code in addition to the password.
                 </p>
 
                 {totpEnabled ? (
                     <div style={{ padding: '12px', background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.3)', borderRadius: '8px', marginBottom: '16px' }}>
-                        <p style={{ margin: 0, fontWeight: 600, color: '#047857' }}>
+                        <p style={{ margin: 0, fontWeight: 600, color: 'var(--success)' }}>
                             Two-factor authentication is enabled on this account.
                         </p>
-                        <p style={{ margin: '8px 0 0', fontSize: '0.85rem', color: '#475569' }}>
+                        <p style={{ margin: '8px 0 0', fontSize: '0.85rem', color: 'var(--ink-soft)' }}>
                             Your authenticator app will generate a new 6-digit code every 30 seconds. Use it when signing in.
                         </p>
-                        <p style={{ margin: '12px 0 8px', fontSize: '0.85rem', color: '#475569' }}>
+                        <p style={{ margin: '12px 0 8px', fontSize: '0.85rem', color: 'var(--ink-soft)' }}>
                             To disable or replace 2FA, confirm your current password and a fresh code from the app:
                         </p>
                         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -1691,13 +1691,13 @@ const AdminPanel = memo(({
                                 Disable 2FA
                             </button>
                         </div>
-                        {totpError && <p style={{ color: '#dc2626', fontSize: '0.85rem', marginTop: '8px' }}>{totpError}</p>}
+                        {totpError && <p style={{ color: 'var(--danger)', fontSize: '0.85rem', marginTop: '8px' }}>{totpError}</p>}
                     </div>
                 ) : (
                     <div>
                         {!totpSecret ? (
                             <>
-                                <p style={{ fontSize: '0.85rem', color: '#475569', margin: '0 0 8px' }}>
+                                <p style={{ fontSize: '0.85rem', color: 'var(--ink-soft)', margin: '0 0 8px' }}>
                                     Confirm your current password to start setup:
                                 </p>
                                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -1713,12 +1713,12 @@ const AdminPanel = memo(({
                                         {totpLoading ? 'Generating…' : 'Start 2FA Setup'}
                                     </button>
                                 </div>
-                                {totpError && <p style={{ color: '#dc2626', fontSize: '0.85rem', marginTop: '8px' }}>{totpError}</p>}
+                                {totpError && <p style={{ color: 'var(--danger)', fontSize: '0.85rem', marginTop: '8px' }}>{totpError}</p>}
                             </>
                         ) : (
                             <div>
                                 <p style={{ fontWeight: 600, marginBottom: '8px' }}>Step 1: Scan the QR code</p>
-                                <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '12px' }}>
+                                <p style={{ fontSize: '0.85rem', color: 'var(--muted)', marginBottom: '12px' }}>
                                     Open your authenticator app and scan this QR code. If you cannot scan it, enter the secret manually.
                                 </p>
                                 <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap', marginBottom: '16px', alignItems: 'flex-start' }}>
@@ -1729,12 +1729,12 @@ const AdminPanel = memo(({
                                     <img
                                         src={`https://chart.googleapis.com/chart?chs=200x200&cht=qr&chl=${encodeURIComponent(totpUri || '')}&choe=UTF-8`}
                                         alt="QR code for TOTP provisioning"
-                                        style={{ border: '1px solid #e2e8f0', borderRadius: '8px' }}
+                                        style={{ border: '1px solid var(--line)', borderRadius: '8px' }}
                                     />
                                     <div>
-                                        <p style={{ fontSize: '0.85rem', color: '#475569', marginBottom: '4px' }}>Manual secret (copy into your app):</p>
+                                        <p style={{ fontSize: '0.85rem', color: 'var(--ink-soft)', marginBottom: '4px' }}>Manual secret (copy into your app):</p>
                                         <code
-                                            style={{ display: 'block', padding: '8px 12px', background: '#f1f5f9', borderRadius: '6px',
+                                            style={{ display: 'block', padding: '8px 12px', background: 'var(--surface-2)', borderRadius: '6px',
                                                      fontFamily: 'monospace', fontSize: '0.95rem', letterSpacing: '0.05em' }}
                                         >{totpSecret}</code>
                                     </div>
@@ -1759,14 +1759,14 @@ const AdminPanel = memo(({
                                         Cancel
                                     </button>
                                 </div>
-                                {totpError && <p style={{ color: '#dc2626', fontSize: '0.85rem', marginTop: '8px' }}>{totpError}</p>}
+                                {totpError && <p style={{ color: 'var(--danger)', fontSize: '0.85rem', marginTop: '8px' }}>{totpError}</p>}
                             </div>
                         )}
                     </div>
                 )}
 
-                <div style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid #e2e8f0' }}>
-                    <p style={{ fontSize: '0.85rem', color: '#64748b' }}>
+                <div style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid var(--line)' }}>
+                    <p style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>
                         <strong>Note:</strong> If you lose access to your authenticator device, contact the site operator to recover.
                         A lost device means you cannot log in with 2FA until it is disabled from the outside.
                     </p>
