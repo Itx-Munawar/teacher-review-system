@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from './Icon';
 import Avatar from './Avatar';
 import LazySection from './LazySection';
@@ -66,6 +66,20 @@ const TeacherDetailView: React.FC<TeacherDetailViewProps> = ({
         [selectedTeacher.reviews, reviewSort]
     );
     const courseCounts = selectedTeacher.course_counts || [];
+
+    // Keep the selected course chip fully visible in the swipeable row:
+    // scroll only the chip container, never the page.
+    const courseFilterRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const row = courseFilterRef.current;
+        const active = row?.querySelector<HTMLElement>('.course-chip.active');
+        if (!row || !active || row.scrollWidth <= row.clientWidth) return;
+        const left = active.offsetLeft - row.offsetLeft;
+        if (left < row.scrollLeft) row.scrollLeft = Math.max(0, left - 10);
+        else if (left + active.offsetWidth > row.scrollLeft + row.clientWidth) {
+            row.scrollLeft = left + active.offsetWidth - row.clientWidth + 10;
+        }
+    }, [reviewCourse, courseCounts.length]);
 
     // Distinct courses across reviews — a compact, honest profile fact.
     const courseCount = useMemo(() => {
@@ -306,7 +320,7 @@ const TeacherDetailView: React.FC<TeacherDetailViewProps> = ({
                     {canRefine && (
                         <div className={`review-toolbar${courseCounts.length === 0 ? ' review-toolbar-sort-only' : ''}`}>
                             {courseCounts.length > 0 && (
-                                <div className="review-course-filter" role="group" aria-label="Filter reviews by course">
+                                <div className="review-course-filter" role="group" aria-label="Filter reviews by course" ref={courseFilterRef}>
                                     <button
                                         type="button"
                                         className={`course-chip${!reviewCourse ? ' active' : ''}`}

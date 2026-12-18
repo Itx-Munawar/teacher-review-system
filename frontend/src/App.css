@@ -12678,3 +12678,37 @@ html body .compare-bar-name-text {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* ---- Course filter chips: never squeeze/overlap ----
+   The mobile row is nowrap + overflow-x:auto, but chips are flex items
+   with default flex-shrink:1, so long course names were compressed
+   below their text width and spilled over neighbouring chips instead
+   of scrolling. Pin chips to their content width so the row scrolls. */
+html body .teacher-detail .review-course-filter {
+    max-width: 100%;
+    overscroll-behavior-x: contain;
+}
+html body .teacher-detail .course-chip {
+    flex: 0 0 auto;
+    width: max-content;
+    max-width: none;
+}
+html body .teacher-detail .course-chip-count { flex: 0 0 auto; }
+@media (max-width: 640px) {
+    html body .teacher-detail .review-course-filter {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+    html body .teacher-detail .review-course-filter::-webkit-scrollbar { display: none; }
+}
+/* Wrapping chip rows: a single very long label must wrap inside its
+   chip instead of pushing past the container edge. */
+html body .review-topic-chip,
+html body .department-link-chip,
+html body .searchable-dropdown-chip,
+html body .chat-teacher-chip {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
