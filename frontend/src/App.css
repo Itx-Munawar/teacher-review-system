@@ -6325,19 +6325,19 @@ select:focus-visible {
 }
 
 .searchable-dropdown-item {
-    border-bottom: 1px solid #e4e5e9;
+    border-bottom: 1px solid var(--line);
     color: var(--ink-soft);
     font-size: 0.9rem;
 }
 
 .searchable-dropdown-item:hover {
-    background: #f5f6f8;
+    background: var(--surface-2);
     color: var(--gold-deep);
 }
 
 .searchable-dropdown-item.selected {
-    background: #eef0f3;
-    color: #1b3163;
+    background: var(--navy-tint);
+    color: var(--ink);
 }
 
 .searchable-dropdown-check {
@@ -6364,10 +6364,10 @@ select:focus-visible {
 
 .searchable-dropdown-chip {
     padding: 4px 10px;
-    border: 1px solid #d4d7de;
+    border: 1px solid var(--line-strong);
     border-radius: 999px;
-    background: #eef0f3;
-    color: #1b3163;
+    background: var(--navy-tint);
+    color: var(--ink);
     font-size: 0.76rem;
     font-weight: 600;
 }
@@ -6382,12 +6382,12 @@ select:focus-visible {
 
 .searchable-dropdown-other {
     border-top: 1px dashed var(--hairline);
-    background: #f5f6f8;
+    background: var(--surface-2);
     color: var(--gold-deep) !important;
 }
 
 .searchable-dropdown-other:hover {
-    background: #eef0f3 !important;
+    background: var(--navy-tint) !important;
 }
 
 .searchable-dropdown-custom-label {
@@ -6969,9 +6969,9 @@ select:focus-visible {
 }
 
 .error-message {
-    border: 1px solid #f0cfc9;
-    background: #fdf0ee;
-    color: #8a2f26;
+    border: 1px solid var(--danger-line, #f0cfc9);
+    background: var(--danger-bg, #fdf0ee);
+    color: var(--danger-text, #8a2f26);
     font-weight: 500;
 }
 
@@ -7877,6 +7877,8 @@ a.header-brand:focus-visible {
     --warning-bg: #FEF3C7;
     --danger: #991B1B;
     --danger-bg: #FEE2E2;
+    --danger-text: #8a2f26;
+    --danger-line: #f0cfc9;
     --focus: #244082;
     --focus-on-dark: #c3cde9;
 
@@ -10368,15 +10370,15 @@ body {
     width: 100%;
     min-height: 68px;
     padding: 10px 12px;
-    border: 1px solid #e2e4e9;
+    border: 1px solid var(--line);
     border-radius: 14px;
-    background: #FFFFFF;
+    background: var(--surface);
     text-align: left;
     box-shadow: none;
 }
 
 .related-teachers .related-teacher-card:hover {
-    border-color: #244082;
+    border-color: var(--navy);
     transform: none;
 }
 
@@ -10396,7 +10398,7 @@ body {
 
 .related-teachers .related-teacher-name {
     overflow: hidden;
-    color: #16181d;
+    color: var(--ink);
     font-size: 0.9375rem;
     font-weight: 600;
     white-space: nowrap;
@@ -10404,13 +10406,13 @@ body {
 }
 
 .related-teachers .related-teacher-dept {
-    color: #5d626c;
+    color: var(--muted);
     font-size: 0.8125rem;
 }
 
 .related-teacher-arrow {
     flex: 0 0 auto;
-    color: #969cac;
+    color: var(--muted);
     transform: rotate(180deg);
 }
 
@@ -12145,6 +12147,8 @@ html[data-theme='dark'] {
     --warning-bg: #2b2110;
     --danger: #f87171;
     --danger-bg: #2d1416;
+    --danger-text: #fca5a5;
+    --danger-line: #5b2326;
     --glass: rgba(22, 29, 46, 0.92);
     --glass-strong: rgba(22, 29, 46, 0.98);
     --glass-border: #2a3550;
@@ -12390,10 +12394,10 @@ html[data-theme='dark'] body .chat-input-row,
 html[data-theme='dark'] body .chat-suggestions { background: var(--surface); }
 
 /* ---- dark stars: gold stays gold, empty stars dim ---- */
-html[data-theme='dark'] body .star-rating-row { color: #46536e; }
+html[data-theme='dark'] body .star-rating-row,
+html[data-theme='dark'] body .star-input-btn { color: #46536e; }
 html[data-theme='dark'] body .star-rating-row-filled,
 html[data-theme='dark'] body .star-input-btn-active { color: #f0b95a; }
-html[data-theme='dark'] body .star-input-btn { color: #46536e; }
 html[data-theme='dark'] body .teacher-rating-line,
 html[data-theme='dark'] body .review-rating-text,
 html[data-theme='dark'] body .star-input-word { color: #f0b95a; }
